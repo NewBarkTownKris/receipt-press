@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Receipt Press
+GenericName=Receipt Image Optimizer
+Comment=Prepare and print images on an Epson TM-T70II receipt printer
+Exec=receipt-press %f
+Icon=printer
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;
+MimeType=image/png;image/jpeg;image/webp;image/bmp;image/tiff;image/gif;image/avif;
+Keywords=Epson;receipt;dither;thermal;
