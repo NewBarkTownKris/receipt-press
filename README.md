@@ -1,8 +1,47 @@
 # Receipt Press
 
-Receipt Press is a Linux desktop app for preparing images for the **Epson TM-T70II** on an 80 mm roll. Drop in a photo, logo or scanned page, adjust it at the printer’s native 512-dot width, and print the bitmap shown in the preview. It also exports a 1-bit PNG at 180 dpi.
+Receipt Press prepares images for the **Epson TM-T70II** on an 80 mm roll. Use the Linux desktop app or host the browser editor for phones, tablets and PCs on your LAN. Both use the same 512-dot renderer, 1-bit PNG export and CUPS print path.
 
-## Run
+## Use a browser
+
+Open the host's Receipt Press URL and choose an image from your device, drop a file onto the editor, or try the tone test strip. Set the print width, rotate or straighten the image, and adjust its tones. Switch between the original and the processed preview to compare. **Save PNG** exports the processed dots. **Print** sends those dots to the queue configured on the server. Clients only need a browser.
+
+Host the editor on a trusted network. Anyone who can reach it can use its printer. Each browser gets its own editing session. Images can be up to 32 MiB and 64 megapixels. The server removes temporary images after 30 minutes of inactivity or when it shuts down.
+
+### Run with Docker Compose
+
+From the checkout, set the web host’s LAN IP and the CUPS destination. This example publishes port 8787 on one LAN address. Replace the example values before running it.
+
+```sh
+export RECEIPT_PRESS_LAN_IP=192.0.2.10
+export RECEIPT_PRESS_CUPS_SERVER=printserver.local:631
+export RECEIPT_PRESS_QUEUE=Epson-TM-T70II
+docker compose up --build -d
+```
+
+Open `http://<web-host-LAN-IP>:8787/` on your home network. If using a hostname in the browser, also set `RECEIPT_PRESS_HOSTNAME` to that name before starting Compose. The default listener is loopback when no LAN IP is supplied. The container uses the CUPS client and needs network access to the configured queue. No USB passthrough or desktop display is required.
+
+On TrueNAS SCALE with Docker-based Apps, use **Apps → Discover Apps → ⋮ → Install via YAML**. TrueNAS can build the app from a Git checkout by setting the service's `build.context` to `https://github.com/NewBarkTownKris/receipt-press.git#<full-commit-sha>`. If CUPS is on the same NAS and restricts its clients to loopback or the LAN, use host networking, bind the web server to the NAS LAN IP, and use `127.0.0.1:631` for CUPS. [TrueNAS custom app installation](https://apps.truenas.com/managing-apps/installing-custom-apps/)
+
+### Run the web service from source
+
+From a Linux checkout with Python 3.11 or newer, run the following commands. The headless service uses Pillow and the system CUPS client.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install 'Pillow>=11.3'
+.venv/bin/python -m thermal_studio.web_server
+```
+
+Open `http://127.0.0.1:8787` on that computer. To serve other devices, replace `192.0.2.10` in the example below with the server’s LAN address, then open that address on port 8787 from your phone or PC.
+
+```sh
+.venv/bin/python -m thermal_studio.web_server --bind 192.0.2.10 --port 8787 --allowed-host 192.0.2.10
+```
+
+Configure the server’s Epson destination under **Connect a printer** below. The `/healthz` endpoint checks the web service without consuming paper.
+
+## Run the desktop app
 
 From a checkout, using Python 3.11 or newer, install the app in a virtual environment.
 
@@ -44,4 +83,4 @@ For a local CUPS queue, omit `server`. The optional `name` is a display label. P
 QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests
 ```
 
-The tests exercise the desktop workflow, image rendering, and ESC/POS encoding. Print submission is mocked.
+The tests exercise the desktop workflow, image rendering, ESC/POS encoding and web sessions. GitHub Actions also builds the container and checks the upload, rotation and PNG download workflows in desktop and phone-sized Chromium viewports. Test runs use simulated print submissions.

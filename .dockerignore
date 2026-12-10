@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!thermal_studio/
+!thermal_studio/*.py
+!thermal_studio/web/
+!thermal_studio/web/**
+**/__pycache__
+**/*.pyc

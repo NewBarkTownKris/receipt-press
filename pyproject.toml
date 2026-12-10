@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "receipt-press"
-version = "0.1.0"
+version = "0.2.0"
 description = "Prepare and print images on an Epson TM-T70II receipt printer"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,8 +13,11 @@ dependencies = ["Pillow>=11.3", "PySide6>=6.8"]
 [project.gui-scripts]
 receipt-press = "thermal_studio.__main__:main"
 
+[project.scripts]
+receipt-press-web = "thermal_studio.web_server:main"
+
 [tool.setuptools]
 packages = ["thermal_studio"]
 
 [tool.setuptools.package-data]
-thermal_studio = ["studio.qss", "*.desktop"]
+thermal_studio = ["studio.qss", "*.desktop", "web/*"]

@@ -1,0 +1,36 @@
+name: Web container
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      RECEIPT_PRESS_QUEUE: Receipt-Test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Start the web service
+        run: docker compose up --build --detach --wait --wait-timeout 90
+      - name: Check the editor and the bundled CUPS client
+        run: |
+          curl -fsS http://127.0.0.1:8787/ | grep -F 'Receipt Press'
+          curl -fsS http://127.0.0.1:8787/api/session | python -c 'import json,sys; assert json.load(sys.stdin)["csrf"]'
+          docker compose exec -T receipt-press sh -c 'test "$(id -u)" != 0 && command -v lp'
+      - name: Exercise the headless service in the built image
+        run: |
+          docker compose run --rm --no-deps -v "$PWD/tests:/qa:ro" --entrypoint python receipt-press \
+            -m unittest discover -s /qa -p test_thermal_web_server.py -v
+      - name: Verify the desktop and phone upload workflow in Chromium
+        env:
+          RECEIPT_PRESS_TEST_URL: http://127.0.0.1:8787/
+          RECEIPT_PRESS_TEST_CHROMIUM: /usr/bin/google-chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/receipt-browser"
+          "$RUNNER_TEMP/receipt-browser/bin/pip" install Pillow playwright
+          "$RUNNER_TEMP/receipt-browser/bin/python" -m unittest discover -s tests -p test_web_browser.py -v
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down

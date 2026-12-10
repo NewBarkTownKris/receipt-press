@@ -1,0 +1,29 @@
+services:
+  receipt-press:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${RECEIPT_PRESS_LAN_IP:-127.0.0.1}:${RECEIPT_PRESS_PORT:-8787}:8787"
+    environment:
+      RECEIPT_PRESS_ALLOWED_HOSTS: "${RECEIPT_PRESS_LAN_IP:-127.0.0.1},${RECEIPT_PRESS_HOSTNAME:-localhost}"
+    configs:
+      - source: printer
+        target: /etc/xdg/receipt-press/printer.ini
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=768m,mode=1777
+    mem_limit: 2g
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/healthz', timeout=4).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+configs:
+  printer:
+    content: |
+      [printer]
+      server = ${RECEIPT_PRESS_CUPS_SERVER:-}
+      queue = ${RECEIPT_PRESS_QUEUE:-}
+      name = ${RECEIPT_PRESS_PRINTER_NAME:-}

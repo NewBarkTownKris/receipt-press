@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f8f4">
+  <title>Receipt Press</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script src="/studio.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 44" fill="none" aria-hidden="true">
+        <path d="M8 2h24v14H8zM7 14h26a4 4 0 0 1 4 4v11h-6M9 29H3V18a4 4 0 0 1 4-4Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M9 23h22v18l-4-2.5-3.5 2.5-3.5-2.5-3.5 2.5-3.5-2.5L9 41V23Z" fill="currentColor"/>
+        <path d="M14 29h12m-12 5h8" stroke="#f7f8f4" stroke-width="1.7"/>
+      </svg>
+      <div><h1>Receipt Press</h1><p id="printer-label">Epson TM-T70II</p></div>
+    </div>
+    <button type="button" id="open" class="open-button" disabled>Open image</button>
+    <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff,image/gif,image/avif,.png,.jpg,.jpeg,.jfif,.webp,.bmp,.tif,.tiff,.gif,.avif" hidden>
+  </header>
+
+  <main class="workspace">
+    <section class="proof-pane" aria-label="Receipt preview">
+      <div class="view-tools">
+        <h2>Receipt preview</h2>
+        <select id="view" aria-label="Preview image">
+          <option value="print">Print result</option><option value="original">Original</option>
+        </select>
+        <div class="zoom-tools" role="group" aria-label="Preview zoom">
+          <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out" disabled>−</button>
+          <select id="zoom" aria-label="Preview magnification">
+            <option value="fit">Fit receipt</option><option value="width">Fit width</option>
+            <option value="25">25%</option><option value="50">50%</option><option value="75">75%</option>
+            <option value="100">100%</option><option value="150">150%</option><option value="200">200%</option>
+            <option value="300">300%</option><option value="400">400%</option>
+          </select>
+          <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in" disabled>+</button>
+        </div>
+      </div>
+      <div class="stage" id="viewport" tabindex="0" aria-label="Image preview. Scroll or drag to pan. Hold Control and scroll to zoom.">
+        <div class="mat" id="mat">
+          <div class="paper" id="paper" hidden>
+            <div class="ruler" id="ruler" aria-hidden="true"></div>
+          </div>
+          <p class="stage-message" id="stage-message">Preparing preview…</p>
+        </div>
+      </div>
+      <div class="measurements"><span id="dimensions">80 mm roll · 180 dpi</span></div>
+    </section>
+
+    <aside class="settings" aria-label="Image adjustments" tabindex="0">
+      <div class="source">
+        <div class="filename" id="source-name">Tone test strip</div>
+        <div class="filemeta"><span id="source-size"></span><button class="text-button" type="button" id="sample" disabled>Use tone strip</button></div>
+      </div>
+      <fieldset id="controls" disabled>
+        <section class="settings-group">
+          <h2>Size &amp; rotation</h2>
+          <div class="setting">
+            <label for="width">Print width <output for="width" id="width-output">100%</output></label>
+            <input id="width" type="range" min="10" max="100" step="1" value="100">
+          </div>
+          <div class="turns">
+            <button type="button" id="left" title="Rotate 90° counterclockwise">Rotate left</button>
+            <button type="button" id="right" title="Rotate 90° clockwise">Rotate right</button>
+          </div>
+          <div class="angle-row"><label for="rotation">Angle</label><span class="angle-input">
+            <input id="rotation" type="number" min="-180" max="180" step="0.1" value="0" required aria-label="Clockwise angle in degrees"><span aria-hidden="true">°</span>
+          </span></div>
+        </section>
+        <section class="settings-group">
+          <h2>Tone &amp; detail</h2>
+          <label class="sr-only" for="mode">Halftone method</label>
+          <select id="mode">
+            <option value="photo">Photo dither</option>
+            <option value="ordered">Ordered dither</option>
+            <option value="threshold">Black &amp; white threshold</option>
+          </select>
+          <p id="mode-hint" class="hint">Smooth shading for photographs and gradients.</p>
+          <label class="check"><input type="checkbox" id="auto" checked> Auto levels</label>
+          <div class="setting">
+            <label for="darkness">Darkness <output for="darkness" id="darkness-output">0</output></label>
+            <input id="darkness" type="range" min="-100" max="100" step="1" value="0">
+          </div>
+          <div class="setting">
+            <label for="contrast">Contrast <output for="contrast" id="contrast-output">100%</output></label>
+            <input id="contrast" type="range" min="50" max="200" step="1" value="100">
+          </div>
+          <div class="setting" id="threshold-setting" hidden>
+            <label for="threshold">Threshold <output for="threshold" id="threshold-output">128</output></label>
+            <input id="threshold" type="range" min="0" max="255" step="1" value="128">
+          </div>
+        </section>
+        <button type="button" id="reset" class="reset">Reset adjustments</button>
+      </fieldset>
+    </aside>
+  </main>
+
+  <footer class="action-bar">
+    <div class="status-line"><p id="status" role="status" aria-live="polite">Connecting…</p>
+      <button type="button" id="retry" class="text-button" hidden>Reconnect</button></div>
+    <div class="submit-actions">
+      <button type="button" id="save" disabled>Save PNG</button>
+      <button type="button" id="print" class="primary" disabled>Print tone strip</button>
+    </div>
+  </footer>
+  <noscript>Enable JavaScript to adjust and print images in Receipt Press.</noscript>
+</body>
+</html>
