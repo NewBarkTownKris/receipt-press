@@ -44,7 +44,7 @@ class BrowserWorkflowTests(unittest.TestCase):
                     expect(page.locator("#print")).to_have_text("Print image")
                     page.locator("#right").click()
                     expect(page.locator("#rotation")).to_have_value("90")
-                    page.wait_for_function("document.querySelector('#paper img')?.naturalHeight === 1024")
+                    expect(page.locator("#paper img")).to_have_js_property("naturalHeight", 1024)
                     expect(page.locator("#print")).to_be_enabled()
 
                     # Zoom the uploaded proof and verify that only the preview can
