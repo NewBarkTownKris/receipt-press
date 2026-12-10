@@ -27,6 +27,7 @@ QPushButton, QToolButton, QComboBox {
 QToolButton { padding-right: 17px; }
 QToolButton[zoomStep="true"] { padding: 5px 0; font-weight: 600; }
 QComboBox { padding-right: 20px; }
+QDoubleSpinBox { min-height: 30px; }
 #previewNavigation QComboBox { padding: 5px 9px; }
 QPushButton:hover, QToolButton:hover, QComboBox:hover {
     background-color: #edf2ec;

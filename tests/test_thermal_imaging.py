@@ -1,13 +1,15 @@
+import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 try:
     from PIL import Image
 except ModuleNotFoundError:
     raise unittest.SkipTest("Receipt Press image tests require the desktop Pillow installation.")
 
-from thermal_studio.imaging import HEAD_DOTS, Settings, load_image, render
+from thermal_studio.imaging import HEAD_DOTS, Settings, load_image, original_on_paper, render
 
 
 class ImagePreparationTests(unittest.TestCase):
@@ -24,6 +26,56 @@ class ImagePreparationTests(unittest.TestCase):
         self.assertEqual(raster.size, (HEAD_DOTS, HEAD_DOTS * 2))
         self.assertEqual(raster.getpixel((256, 128)), 0)
         self.assertEqual(raster.getpixel((256, 896)), 255)
+
+    def test_signed_fine_angles_keep_four_corner_marks_in_print_and_original(self):
+        source = Image.new("RGB", (160, 80), "white")
+        marks = [(8, 8, (180, 0, 0)), (152, 8, (0, 180, 0)),
+                 (8, 72, (0, 0, 180)), (152, 72, (80, 80, 80))]
+        for x, y, color in marks:
+            source.paste(color, (x-8, y-8, x+8, y+8))
+        for angle in (-37.5, 37.5):
+            with self.subTest(angle=angle):
+                settings = Settings(rotation=angle, scale_percent=65, auto_levels=False,
+                                    mode="threshold", threshold=200)
+                original = original_on_paper(source, settings)
+                dots = render(source, settings)
+                cosine = math.cos(math.radians(angle))
+                sine = math.sin(math.radians(angle))
+                scale = round(HEAD_DOTS * 0.65) / (160 * cosine + 80 * abs(sine))
+                expected_height = round((160 * abs(sine) + 80 * cosine) * scale)
+                self.assertEqual(original.size, (HEAD_DOTS, expected_height))
+                self.assertEqual(dots.size, original.size)
+                for x, y, color in marks:
+                    dx, dy = x-80, y-40
+                    point = (round(HEAD_DOTS / 2 + scale * (dx * cosine - dy * sine)),
+                             round(expected_height / 2 + scale * (dx * sine + dy * cosine)))
+                    self.assertEqual(original.getpixel(point), color)
+                    self.assertEqual(dots.getpixel(point), 0)
+                corner = ((HEAD_DOTS - round(HEAD_DOTS * 0.65)) // 2 + 2, 2)
+                self.assertEqual(original.getpixel(corner), (255, 255, 255))
+                self.assertEqual(dots.getpixel(corner), 255)
+
+    def test_signed_quarter_turns_are_identical_to_positive_angles(self):
+        source = Image.linear_gradient("L").resize((90, 60))
+        for negative_angle in (-90, -180, -270, -360):
+            with self.subTest(angle=negative_angle):
+                signed = render(source, Settings(rotation=negative_angle))
+                positive = render(source, Settings(rotation=negative_angle % 360))
+                self.assertEqual(signed.size, positive.size)
+                self.assertEqual(signed.tobytes(), positive.tobytes())
+
+    def test_long_scan_is_reduced_before_diagonal_rotation(self):
+        source = Image.new("L", (10, 100_000), 0)
+        rotate = Image.Image.rotate
+
+        def rotate_small(image, *args, **kwargs):
+            self.assertLess(max(image.size), 800)
+            return rotate(image, *args, **kwargs)
+
+        with patch.object(Image.Image, "rotate", rotate_small):
+            self.assertEqual(render(source, Settings(rotation=45)).size, (512, 512))
+        with self.assertRaisesRegex(ValueError, "2 metres"):
+            render(source, Settings(rotation=0.1))
 
     def test_open_applies_camera_orientation_and_returns_detached_image(self):
         with tempfile.TemporaryDirectory() as folder:

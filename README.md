@@ -32,6 +32,7 @@ For a local CUPS queue, omit `server`. The optional `name` is a display label. P
 ## Prepare an image
 
 - **Print width** sets the physical size. At 100% the image spans about 72.2 mm. Smaller images stay centered and retain their proportions.
+- **Rotate left** and **Rotate right** turn the image 90°. To straighten a scan, enter an **Angle** in 0.1° increments. Positive angles turn clockwise. The app fits the entire rotated image to the selected print width.
 - **Photo dither** preserves gradients. For a faded scan, enable **Auto levels** and raise **Darkness** until the midtones look right. **Ordered dither** gives shaded illustrations a regular dot pattern.
 - **Black & white threshold** works well for lettering and logos. Increase **Threshold** to pick up paler marks.
 - **Fit receipt** shows the whole image. Use **+**, **−** or **Ctrl + mouse wheel** to zoom, then drag or scroll to inspect detail.

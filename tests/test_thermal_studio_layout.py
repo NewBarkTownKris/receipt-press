@@ -59,8 +59,9 @@ class CustomImageLayoutTests(unittest.TestCase):
                 self.assertEqual(self.window.size().toTuple(), (width, height))
                 self.assertEqual(self.side.horizontalScrollBar().maximum(), 0)
                 self.assertLessEqual(self.side.widget().width(), side_view.width())
-                for widget in (self.window.filename, self.window.width.control, self.window.rotation,
-                               self.window.mode, self.window.darkness.control, self.window.contrast.control, reset):
+                for widget in (self.window.filename, self.window.width.control, self.window.rotate_left,
+                               self.window.rotate_right, self.window.rotation, self.window.mode,
+                               self.window.darkness.control, self.window.contrast.control, reset):
                     self.side.ensureWidgetVisible(widget, 0, 0)
                     self.assertTrue(side_view.rect().contains(self.bounds(widget, side_view)), widget)
                 for widget in self.fixed_controls():

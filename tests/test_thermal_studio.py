@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 try:
     from PIL import Image
-    from PySide6.QtCore import QSettings
+    from PySide6.QtCore import QSettings, Qt
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QToolButton
 except ModuleNotFoundError:
@@ -31,6 +31,66 @@ class DesktopWorkflowTests(unittest.TestCase):
             if time.monotonic() > deadline:
                 self.fail("Timed out waiting for the desktop workflow")
             QTest.qWait(10)
+
+    def test_turns_and_typed_angle_apply_to_the_image_and_export(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        source = Image.new("RGB", (120, 60), "white")
+        source.paste("black", (0, 0, 60, 60))
+        image_path = folder / "horizontal.png"
+        source.save(image_path)
+        prefs = QSettings(str(folder / "settings.ini"), QSettings.Format.IniFormat)
+        with patch("thermal_studio.window.QSettings", return_value=prefs):
+            window = Studio(image_path)
+        self.addCleanup(window.close)
+        window.show()
+        self.wait_for(window.print_button.isEnabled)
+
+        window.rotate_left.click()
+        self.assertEqual(window.rotation.value(), -90)
+        self.wait_for(window.print_button.isEnabled)
+        self.assertEqual(window.receipt.size, (512, 1024))
+        self.assertEqual(window.receipt.getpixel((256, 128)), 255)
+        self.assertEqual(window.receipt.getpixel((256, 896)), 0)
+
+        window.rotate_left.click()
+        self.assertEqual(abs(window.rotation.value()), 180)
+        window.rotate_left.click()
+        self.assertEqual(window.rotation.value(), 90)
+        self.wait_for(window.print_button.isEnabled)
+        self.assertEqual(window.receipt.getpixel((256, 128)), 0)
+        self.assertEqual(window.receipt.getpixel((256, 896)), 255)
+
+        window.rotate_right.click()
+        self.assertEqual(abs(window.rotation.value()), 180)
+        window.rotate_right.click()
+        self.assertEqual(window.rotation.value(), -90)
+        window.rotation.setFocus()
+        window.rotation.selectAll()
+        QTest.keyClicks(window.rotation, "17" + window.rotation.locale().decimalPoint() + "5")
+        QTest.keyClick(window.rotation, Qt.Key.Key_Return)
+        self.assertEqual(window.rotation.value(), 17.5)
+        self.wait_for(window.print_button.isEnabled)
+        expected = prepare_receipt(render(source, Settings(rotation=17.5)))
+        self.assertEqual(window.preview.picture.size().toTuple(), expected.size)
+        self.assertEqual(bytes(window.preview.picture.constBits()), expected.convert("L").tobytes())
+        window.view.setCurrentIndex(1)
+        self.assertEqual(window.preview.picture.size().toTuple(), expected.size)
+        # The top-left corner of the white backing and the rotated black half are distinct.
+        for x, y, level in ((48, 12, 255), (150, expected.height // 2, 0)):
+            self.assertEqual(expected.getpixel((x, y)), level)
+            self.assertEqual(window.preview.picture.pixelColor(x, y).red(), level)
+        output = folder / "rotated.png"
+        with patch("thermal_studio.window.QFileDialog.getSaveFileName", return_value=(str(output), "")):
+            window.save_button.click()
+        with Image.open(output) as saved:
+            self.assertEqual((saved.size, saved.tobytes()), (expected.size, expected.tobytes()))
+
+        new_path = folder / "new.png"
+        source.save(new_path)
+        window.open_path(new_path)
+        self.assertEqual(window.rotation.value(), 0)
+        self.wait_for(window.print_button.isEnabled)
+        self.assertEqual(window.receipt.size, (512, 256))
 
     def test_open_adjust_export_and_print_share_the_final_receipt(self):
         with tempfile.TemporaryDirectory() as folder:

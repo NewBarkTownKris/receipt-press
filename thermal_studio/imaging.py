@@ -21,7 +21,7 @@ class Settings:
     contrast: int = 100
     threshold: int = 128
     mode: str = "photo"
-    rotation: int = 0
+    rotation: float = 0.0
     auto_levels: bool = True
 
 
@@ -92,34 +92,75 @@ def _tones(grey: Image.Image, settings: Settings) -> Image.Image:
     return grey.point(curve + [255])
 
 
-def render(image: Image.Image, settings: Settings = Settings()) -> Image.Image:
-    """Scale once at dot resolution, adjust tones, then halftone and center on the roll."""
+def _fit_rotated(image: Image.Image, settings: Settings, mode: str) -> Image.Image:
+    """Fit the entire clockwise-rotated source inside the selected print width."""
     _check_dimensions(image)
+    if not isinstance(settings.rotation, (int, float)) or not math.isfinite(settings.rotation):
+        raise ValueError("Choose a finite rotation angle in degrees.")
+    if not isinstance(settings.scale_percent, (int, float)) or not 10 <= settings.scale_percent <= 100:
+        raise ValueError("Scale must be between 10 and 100.")
+    angle = settings.rotation % 360
+    image = _upright(image)
+    width = round(HEAD_DOTS * settings.scale_percent / 100)
+    quarter_turn = angle % 90 == 0
+    if quarter_turn:
+        sideways = angle in (90, 270)
+        box_width, box_height = image.size[::-1] if sideways else image.size
+    else:
+        radians = math.radians(angle)
+        cosine, sine = abs(math.cos(radians)), abs(math.sin(radians))
+        box_width = cosine * image.width + sine * image.height
+        box_height = sine * image.width + cosine * image.height
+    height = max(1, round(width * box_height / box_width))
+    if height > MAX_HEIGHT:
+        raise ValueError("This receipt exceeds 2 metres. Reduce the width, rotate the image or crop the source.")
+    if quarter_turn:
+        size = (height, width) if sideways else (width, height)
+    else:
+        scale = width / box_width
+        # Reduce to print resolution before rotating. Rotating a full-size narrow
+        # scan diagonally could otherwise allocate a huge, mostly blank square.
+        size = (max(1, round(scale * image.width)), max(1, round(scale * image.height)))
+
+    image = _opaque(image)
+    if image.mode != mode:
+        image = image.convert(mode)
+    fitted = image.resize(size, Image.Resampling.LANCZOS, reducing_gap=3)
+    if quarter_turn:
+        return fitted.rotate(-angle, expand=True) if angle else fitted
+    fitted = fitted.rotate(-angle, Image.Resampling.BICUBIC, expand=True, fillcolor="white")
+    # Pillow rounds the expanded bounds to whole pixels on both sides.
+    if fitted.size != (width, height):
+        fitted = fitted.resize((width, height), Image.Resampling.LANCZOS)
+    return fitted
+
+
+def _center_on_paper(image: Image.Image) -> Image.Image:
+    if image.width == HEAD_DOTS:
+        return image
+    paper = Image.new(image.mode, (HEAD_DOTS, image.height), "white")
+    paper.paste(image, ((HEAD_DOTS - image.width) // 2, 0))
+    return paper
+
+
+def original_on_paper(image: Image.Image, settings: Settings) -> Image.Image:
+    """Color proof at the same orientation, size and position as the printed image."""
+    return _center_on_paper(_fit_rotated(image, settings, "RGB"))
+
+
+def render(image: Image.Image, settings: Settings = Settings()) -> Image.Image:
+    """Fit and rotate at dot resolution, adjust tones, then halftone on the roll."""
     for value, low, high, label in (
-        (settings.scale_percent, 10, 100, "Scale"),
         (settings.darkness, -100, 100, "Darkness"),
         (settings.contrast, 50, 200, "Contrast"),
         (settings.threshold, 0, 255, "Threshold"),
     ):
         if not isinstance(value, (int, float)) or not math.isfinite(value) or not low <= value <= high:
             raise ValueError(f"{label} must be between {low} and {high}.")
-    if settings.rotation not in (0, 90, 180, 270):
-        raise ValueError("Choose a clockwise rotation of 0, 90, 180 or 270 degrees.")
     if settings.mode not in ("photo", "ordered", "threshold"):
         raise ValueError("Choose photo, ordered or threshold rendering.")
 
-    image = _upright(image)
-    sideways = settings.rotation in (90, 270)
-    source_width, source_height = image.size[::-1] if sideways else image.size
-    width = round(HEAD_DOTS * settings.scale_percent / 100)
-    height = max(1, round(width * source_height / source_width))
-    if height > MAX_HEIGHT:
-        raise ValueError("This receipt exceeds 2 metres. Reduce the width, rotate the image or crop the source.")
-    size = (height, width) if sideways else (width, height)
-    grey = _opaque(image).convert("L").resize(size, Image.Resampling.LANCZOS, reducing_gap=3)
-    if settings.rotation:
-        grey = grey.rotate(-settings.rotation, expand=True)
-    grey = _tones(grey, settings)
+    grey = _tones(_fit_rotated(image, settings, "L"), settings)
 
     if settings.mode == "photo":
         dots = grey.convert("1", dither=Image.Dither.FLOYDSTEINBERG)
@@ -127,8 +168,4 @@ def render(image: Image.Image, settings: Settings = Settings()) -> Image.Image:
         dots = _ordered(grey)
     else:
         dots = grey.point(lambda value: 0 if value < settings.threshold else 255, "1")
-    if width == HEAD_DOTS:
-        return dots
-    paper = Image.new("1", (HEAD_DOTS, height), 255)
-    paper.paste(dots, ((HEAD_DOTS - width) // 2, 0))
-    return paper
+    return _center_on_paper(dots)

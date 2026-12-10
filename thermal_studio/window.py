@@ -2,19 +2,19 @@
 
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 from dataclasses import asdict
+from math import remainder
 from pathlib import Path
 
-from PIL import Image
 from PySide6.QtCore import QEvent, QObject, QSettings, QTimer, Qt, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow,
+    QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow,
     QMenu, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QSlider, QStylePainter, QToolButton,
     QVBoxLayout, QWidget,
 )
 
 from . import APP_NAME
-from .imaging import DPI, HEAD_DOTS, Settings, load_image, render
+from .imaging import DPI, HEAD_DOTS, Settings, load_image, original_on_paper, render
 from .preview import ReceiptPreview, ZOOM_LEVELS, tone_strip
 from .printer import prepare_receipt, print_receipt
 
@@ -57,17 +57,6 @@ def panel(name, layout_type, margins, spacing):
     layout.setContentsMargins(*margins)
     layout.setSpacing(spacing)
     return widget, layout
-
-
-def original_on_paper(source, settings, height):
-    width = round(HEAD_DOTS * settings.scale_percent / 100)
-    size = (height, width) if settings.rotation in (90, 270) else (width, height)
-    scaled = source.resize(size, Image.Resampling.LANCZOS, reducing_gap=3)
-    if settings.rotation:
-        scaled = scaled.rotate(-settings.rotation, expand=True)
-    paper = Image.new("RGB", (HEAD_DOTS, height), "white")
-    paper.paste(scaled, ((HEAD_DOTS - width) // 2, 0))
-    return paper
 
 
 class Slider(QWidget):
@@ -248,18 +237,35 @@ class Studio(QMainWindow):
         form.addWidget(self.filename)
         form.addWidget(self.fileinfo)
         form.addSpacing(7)
-        form.addWidget(label("Image size", "sectionTitle"))
+        form.addWidget(label("Size & rotation", "sectionTitle"))
         self.width = Slider("Print width", 10, 100, 100, "%")
         form.addWidget(self.width)
         turn = QHBoxLayout()
-        turn.addWidget(label("Rotation", "fieldLabel"))
-        turn.addStretch()
-        self.rotation = QComboBox()
-        self.rotation.setAccessibleName("Clockwise rotation")
-        for angle in (0, 90, 180, 270):
-            self.rotation.addItem(f"{angle}°", angle)
-        turn.addWidget(self.rotation)
+        self.rotate_left = QPushButton("Rotate left")
+        self.rotate_left.setIcon(QIcon.fromTheme("object-rotate-left"))
+        self.rotate_left.setToolTip("Turn the image 90° counterclockwise")
+        self.rotate_left.clicked.connect(lambda: self.set_rotation(self.rotation.value() - 90))
+        self.rotate_right = QPushButton("Rotate right")
+        self.rotate_right.setIcon(QIcon.fromTheme("object-rotate-right"))
+        self.rotate_right.setToolTip("Turn the image 90° clockwise")
+        self.rotate_right.clicked.connect(lambda: self.set_rotation(self.rotation.value() + 90))
+        turn.addWidget(self.rotate_left)
+        turn.addWidget(self.rotate_right)
         form.addLayout(turn)
+        angle_row = QHBoxLayout()
+        angle_label = label("Angle", "fieldLabel")
+        angle_row.addWidget(angle_label)
+        angle_row.addStretch()
+        self.rotation = QDoubleSpinBox()
+        self.rotation.setAccessibleName("Image rotation angle")
+        self.rotation.setToolTip("Positive angles turn clockwise. Enter 0° for the original orientation.")
+        self.rotation.setDecimals(1)
+        self.rotation.setRange(-180, 180)
+        self.rotation.setSingleStep(0.1)
+        self.rotation.setSuffix("°")
+        angle_label.setBuddy(self.rotation)
+        angle_row.addWidget(self.rotation)
+        form.addLayout(angle_row)
         form.addSpacing(8)
         form.addWidget(label("Tone & detail", "sectionTitle"))
         self.mode = QComboBox()
@@ -288,20 +294,23 @@ class Studio(QMainWindow):
             item.control.valueChanged.connect(self.changed)
         self.mode.currentIndexChanged.connect(self.changed)
         self.auto.toggled.connect(self.changed)
-        self.rotation.currentIndexChanged.connect(self.changed)
+        self.rotation.valueChanged.connect(self.changed)
         scroll.setWidget(side)
         return scroll
 
     def settings(self):
         numbers = {key: item.control.value() for key, item in self.sliders.items()}
-        return Settings(**numbers, mode=self.mode.currentData(), rotation=self.rotation.currentData(),
+        return Settings(**numbers, mode=self.mode.currentData(), rotation=self.rotation.value(),
                         auto_levels=self.auto.isChecked())
+
+    def set_rotation(self, degrees):
+        self.rotation.setValue(remainder(degrees, 360))
 
     def apply_settings(self, settings):
         for name, item in self.sliders.items():
             item.control.setValue(getattr(settings, name))
         self.mode.setCurrentIndex(self.mode.findData(settings.mode))
-        self.rotation.setCurrentIndex(self.rotation.findData(settings.rotation))
+        self.set_rotation(settings.rotation)
         self.auto.setChecked(settings.auto_levels)
         self.changed()
 
@@ -336,7 +345,7 @@ class Studio(QMainWindow):
         self.filename.setText(path.name if path else "Tone test strip")
         self.filename.setToolTip(str(path) if path else "Built-in reference for checking printed tones")
         self.fileinfo.setText(f"{source.width:,} × {source.height:,} px")
-        self.rotation.setCurrentIndex(0)
+        self.rotation.setValue(0)
         self.view.setCurrentIndex(0)
         self.preview.set_zoom("fit")
         self.preview.verticalScrollBar().setValue(0)
@@ -365,7 +374,7 @@ class Studio(QMainWindow):
 
         def calculate():
             receipt = prepare_receipt(render(source, settings))
-            return receipt, original_on_paper(source, settings, receipt.height)
+            return receipt, original_on_paper(source, settings)
 
         self.future = self.work.submit(calculate)
 
