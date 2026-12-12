@@ -77,6 +77,24 @@ For a local CUPS queue, omit `server`. The optional `name` is a display label. P
 - **Fit receipt** shows the whole image. Use **+**, **−** or **Ctrl + mouse wheel** to zoom, then drag or scroll to inspect detail.
 - **Print image** submits the prepared dots directly to the configured queue. **Save PNG** exports the same bitmap. The **Open image** menu includes a short tone test strip for comparing your preview with paper.
 
+## Calibrate from a paper strip
+
+Open the [TM-T70II calibration chart](calibration/tm-t70ii-calibration.png) in Receipt Press. To preserve its one-bit samples, set **Print width** to **100%**, **Angle** to **0°**, **Black & white threshold** to **128**, **Darkness** to **0**, **Contrast** to **100%**, and **Auto levels** off. On paper, measure the 50 mm ruler and inspect the 1-, 2-, and 3-dot line pairs. If the ruler is off, check print scaling before judging tones.
+
+Each sample repeats a shaded image and three gray `e8` pairs. Below them, the upper band contains the tone strip's eleven gray steps and the lower band is its continuous ramp. Leave **Auto levels** off to reproduce the comparisons.
+
+- **Photographs.** In the **Photo dither** (Floyd–Steinberg) rows, compare darkness −25, 0, and +25 at 100% contrast. Look for visible shadow detail and highlights that still mark the paper. Then compare contrast 75%, 100%, and 140% at darkness 0. Choose the strip with distinct steps and a smooth ramp.
+- **Illustrations.** Compare the **Ordered dither** (4×4 Bayer) samples with the photo samples at the same settings. Look for distinct fills, clean edges, and a dot pattern that suits the drawing. Use the darkness and contrast sweeps for your chosen mode.
+- **Text and line art.** Compare thresholds 96, 128, and 176 at darkness 0 and contrast 100%. Choose the lowest value that preserves the strokes you need and keeps the holes in the `8` open. The highest cutoff also picks up the gray specks under the letters, showing the tradeoff on a noisy scan.
+
+Record the mode and numbers from your preferred sample. If you pick darkness and contrast from different strips, confirm the combination on one of your usual images before adopting it as a preset.
+
+To regenerate the PNG, run the [Python generator](thermal_studio/calibration.py) from the repository root with Python 3.11+ and Pillow 11.3+. Add `--image path/to/photo.jpg` to replace the shaded sphere with a crop of your own photo in every sample.
+
+```sh
+python -m thermal_studio.calibration -o calibration/tm-t70ii-calibration.png
+```
+
 ## Test
 
 ```sh
