@@ -1,7 +1,7 @@
 "use strict";
 
 const el = id => document.getElementById(id);
-const defaults = {scale_percent: 100, darkness: 0, contrast: 100, threshold: 128, mode: "photo", rotation: 0, auto_levels: true};
+const defaults = {scale_percent: 100, darkness: 0, contrast: 100, threshold: 128, mode: "photo", rotation: 0, auto_levels: true, invert: false};
 const ranges = {scale_percent: "width", darkness: "darkness", contrast: "contrast", threshold: "threshold"};
 const hints = {
   photo: "Smooth shading for photographs and gradients.",
@@ -55,7 +55,10 @@ function setSource(details) {
 }
 
 function settings() {
-  const result = {mode: el("mode").value, rotation: el("rotation").valueAsNumber, auto_levels: el("auto").checked};
+  const result = {
+    mode: el("mode").value, rotation: el("rotation").valueAsNumber,
+    auto_levels: el("auto").checked, invert: el("invert").checked,
+  };
   for (const [key, id] of Object.entries(ranges)) result[key] = el(id).valueAsNumber;
   return result;
 }
@@ -77,6 +80,7 @@ function applySettings(values) {
     el(id).value = Number.isInteger(values[key]) ? values[key] : defaults[key];
   }
   el("auto").checked = typeof values.auto_levels === "boolean" ? values.auto_levels : defaults.auto_levels;
+  el("invert").checked = values.invert === true;
   el("mode").value = Object.hasOwn(hints, values.mode) ? values.mode : defaults.mode;
   el("rotation").value = 0;
   readouts();
@@ -399,7 +403,7 @@ async function save() {
   }
 }
 
-for (const id of ["width", "rotation", "mode", "auto", "darkness", "contrast", "threshold"]) {
+for (const id of ["width", "rotation", "mode", "auto", "invert", "darkness", "contrast", "threshold"]) {
   el(id).addEventListener("input", () => { readouts(); savePreferences(); invalidate(); });
 }
 function turn(direction) {

@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageOps
 except ModuleNotFoundError:
     raise unittest.SkipTest("Receipt Press image tests require the desktop Pillow installation.")
 
@@ -18,6 +18,25 @@ class ImagePreparationTests(unittest.TestCase):
         raster = render(source, Settings(scale_percent=50))
         self.assertEqual((raster.mode, raster.size), ("1", (HEAD_DOTS, 128)))
         self.assertEqual(raster.convert("L").point(lambda value: 255 - value).getbbox(), (128, 0, 384, 128))
+
+    def test_invert_reverses_source_luminance_before_tones_and_halftoning(self):
+        source = Image.linear_gradient("L").resize((64, HEAD_DOTS)).transpose(Image.Transpose.ROTATE_90)
+        for mode in ("photo", "ordered", "threshold"):
+            with self.subTest(mode=mode):
+                options = dict(mode=mode, darkness=25, contrast=135, threshold=175, auto_levels=False)
+                expected = render(ImageOps.invert(source), Settings(**options))
+                result = render(source, Settings(invert=True, **options))
+                self.assertEqual(result.tobytes(), expected.tobytes())
+                self.assertNotEqual(result.tobytes(), render(source, Settings(**options)).tobytes())
+
+    def test_inverting_a_straightened_image_leaves_paper_and_original_white(self):
+        source = Image.new("RGB", (120, 60), "white")
+        settings = Settings(invert=True, rotation=36, scale_percent=50, mode="threshold")
+        dots = render(source, settings)
+        self.assertEqual(dots.getpixel((HEAD_DOTS // 2, dots.height // 2)), 0)
+        self.assertEqual(dots.getpixel((0, dots.height // 2)), 255)  # Centering margin
+        self.assertEqual(dots.getpixel((HEAD_DOTS // 4 + 2, 2)), 255)  # Rotated corner
+        self.assertEqual(original_on_paper(source, settings).getextrema(), ((255, 255),) * 3)
 
     def test_clockwise_rotation_before_fitting_to_width(self):
         source = Image.new("L", (4, 2), 255)

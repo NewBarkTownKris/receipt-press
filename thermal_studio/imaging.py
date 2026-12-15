@@ -23,6 +23,7 @@ class Settings:
     mode: str = "photo"
     rotation: float = 0.0
     auto_levels: bool = True
+    invert: bool = False
 
 
 def _check_dimensions(image: Image.Image) -> None:
@@ -36,10 +37,10 @@ def _upright(image: Image.Image) -> Image.Image:
     return image
 
 
-def _opaque(image: Image.Image) -> Image.Image:
-    if "A" in image.getbands() or "transparency" in image.info:
-        rgba = image.convert("RGBA")
-        paper = Image.new("RGB", rgba.size, "white")
+def _opaque(image: Image.Image, background: str = "white") -> Image.Image:
+    if image.has_transparency_data:
+        rgba = image if image.mode == "RGBA" else image.convert("RGBA")
+        paper = Image.new("RGB", rgba.size, background)
         paper.paste(rgba, mask=rgba.getchannel("A"))
         return paper
     if image.mode.startswith("I;16"):
@@ -47,14 +48,17 @@ def _opaque(image: Image.Image) -> Image.Image:
     return image
 
 
-def load_image(path: str | Path) -> Image.Image:
-    """Load the first frame, apply camera orientation and flatten alpha onto white."""
+def load_image(path: str | Path, *, preserve_alpha: bool = False) -> Image.Image:
+    """Load the first frame upright, flattening transparency unless requested."""
     try:
         with Image.open(path) as source:
             if source.format not in INPUT_FORMATS:
                 raise UnidentifiedImageError
             _check_dimensions(source)
-            return _opaque(_upright(source)).convert("RGB")
+            image = _upright(source)
+            if preserve_alpha and image.has_transparency_data:
+                return image.convert("RGBA")
+            return _opaque(image).convert("RGB")
     except UnidentifiedImageError as exc:
         raise ValueError("Choose a readable PNG, JPEG, WebP, BMP, TIFF, GIF or AVIF image.") from exc
     except Image.DecompressionBombError as exc:
@@ -92,7 +96,7 @@ def _tones(grey: Image.Image, settings: Settings) -> Image.Image:
     return grey.point(curve + [255])
 
 
-def _fit_rotated(image: Image.Image, settings: Settings, mode: str) -> Image.Image:
+def _fit_rotated(image: Image.Image, settings: Settings, mode: str, *, invert: bool = False) -> Image.Image:
     """Fit the entire clockwise-rotated source inside the selected print width."""
     _check_dimensions(image)
     if not isinstance(settings.rotation, (int, float)) or not math.isfinite(settings.rotation):
@@ -122,9 +126,13 @@ def _fit_rotated(image: Image.Image, settings: Settings, mode: str) -> Image.Ima
         # scan diagonally could otherwise allocate a huge, mostly blank square.
         size = (max(1, round(scale * image.width)), max(1, round(scale * image.height)))
 
-    image = _opaque(image)
+    # Black beneath alpha becomes white paper after inversion. Invert the image
+    # before rotation so the extra canvas around a straightened scan stays white.
+    image = _opaque(image, "black" if invert else "white")
     if image.mode != mode:
         image = image.convert(mode)
+    if invert:
+        image = ImageOps.invert(image)
     fitted = image.resize(size, Image.Resampling.LANCZOS, reducing_gap=3)
     if quarter_turn:
         return fitted.rotate(-angle, expand=True) if angle else fitted
@@ -160,7 +168,7 @@ def render(image: Image.Image, settings: Settings = Settings()) -> Image.Image:
     if settings.mode not in ("photo", "ordered", "threshold"):
         raise ValueError("Choose photo, ordered or threshold rendering.")
 
-    grey = _tones(_fit_rotated(image, settings, "L"), settings)
+    grey = _tones(_fit_rotated(image, settings, "L", invert=settings.invert), settings)
 
     if settings.mode == "photo":
         dots = grey.convert("1", dither=Image.Dither.FLOYDSTEINBERG)

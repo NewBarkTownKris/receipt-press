@@ -98,7 +98,7 @@ class WebWorkflowTests(unittest.TestCase):
                                                 **{"X-Image-Name": quote("../café.png")})
         self.assertEqual(status, 200)
         self.assertEqual(upload["source"]["name"], "café.png")
-        values = {"rotation": -32.5, "darkness": 15, "mode": "ordered", "scale_percent": 65}
+        values = {"rotation": -32.5, "darkness": 15, "mode": "ordered", "scale_percent": 65, "invert": True}
         status, proof, _ = self.client.request("POST", "/api/render",
                                               {"source_id": upload["source"]["id"], "settings": values})
         self.assertEqual(status, 200)
@@ -127,6 +127,29 @@ class WebWorkflowTests(unittest.TestCase):
                 self.assertEqual((status, result), (200, {"job_id": "receipt-17"}))
         self.assertEqual(submitted, [expected.tobytes()])
 
+    def test_invert_prints_white_artwork_on_transparent_paper(self):
+        self.client.open()
+        source = Image.new("RGBA", (512, 16), (255, 255, 255, 0))
+        for index, alpha in enumerate((0, 64, 128, 255)):
+            source.paste((255, 255, 255, alpha), (index * 128, 0, (index + 1) * 128, 16))
+        blob = io.BytesIO()
+        source.save(blob, "PNG")
+        status, upload, _ = self.client.request("POST", "/api/image", blob.getvalue())
+        self.assertEqual(status, 200)
+        settings = {"invert": True, "mode": "ordered", "auto_levels": False}
+        status, proof, _ = self.client.request("POST", "/api/render",
+                                               {"source_id": upload["source"]["id"], "settings": settings})
+        self.assertEqual(status, 200)
+        status, saved, _ = self.client.request("GET", proof["download_url"])
+        self.assertEqual(status, 200)
+        with Image.open(io.BytesIO(saved)) as dots:
+            coverage = [dots.crop((x, 0, x + 128, 16)).histogram()[0] for x in range(0, 512, 128)]
+        self.assertEqual(coverage, [0, 512, 1024, 2048])
+        status, original, _ = self.client.request("GET", proof["original_url"])
+        self.assertEqual(status, 200)
+        with Image.open(io.BytesIO(original)) as preview:
+            self.assertEqual(preview.getextrema(), ((255, 255),) * 3)
+
     def test_session_isolation_stale_proof_and_source_replacement(self):
         proof = self.sample_proof()
         other = Client(self.server)
@@ -135,7 +158,7 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertEqual(other.request("POST", "/api/print", {"request_id": "one", "proof_id": proof["proof_id"]})[0], 409)
         _, current, _ = self.client.request("GET", "/api/session")
         source_id = current["source"]["id"]
-        status, new, _ = self.client.request("POST", "/api/render", {"source_id": source_id, "settings": {"rotation": 90}})
+        status, new, _ = self.client.request("POST", "/api/render", {"source_id": source_id, "settings": {"invert": True}})
         self.assertEqual(status, 200)
         self.assertNotEqual(proof["proof_id"], new["proof_id"])
         self.assertEqual(self.client.request("GET", proof["download_url"])[0], 409)
@@ -156,7 +179,8 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertEqual(self.client.request("POST", "/api/image", b"broken")[0], 422)
         self.assertEqual(self.client.request("GET", proof["preview_url"])[0], 200)
         _, state, _ = self.client.request("GET", "/api/session")
-        for settings in ({"auto_levels": 1}, {"threshold": 999}, {"mode": "color"}, {"rotation": []}, {"unknown": 1}):
+        for settings in ({"auto_levels": 1}, {"invert": 1}, {"invert": "false"}, {"invert": None},
+                         {"threshold": 999}, {"mode": "color"}, {"rotation": []}, {"unknown": 1}):
             status, _, _ = self.client.request("POST", "/api/render", {"source_id": state["source"]["id"], "settings": settings})
             self.assertTrue(400 <= status < 500)
 

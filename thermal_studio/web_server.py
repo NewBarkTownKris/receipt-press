@@ -163,7 +163,7 @@ class Editor:
     def set_source(self, session, name, upload=None):
         with self.imaging():
             try:
-                image = load_image(upload) if upload else tone_strip()
+                image = load_image(upload, preserve_alpha=True) if upload else tone_strip()
             except (ValueError, OSError, SyntaxError, EOFError) as exc:
                 raise RequestError(422, str(exc) if isinstance(exc, ValueError) else
                                    "Could not decode that image. Try a PNG, JPEG, WebP or TIFF file.") from exc
@@ -189,7 +189,7 @@ class Editor:
             with self.imaging():
                 if self.cached_id != source.id:
                     path = Path(session.directory.name) / "source"
-                    self.cache(source, tone_strip() if source.sample else load_image(path))
+                    self.cache(source, tone_strip() if source.sample else load_image(path, preserve_alpha=True))
                 self.cache_touched = time.monotonic()
                 receipt = prepare_receipt(render(self.cached_image, settings))
                 receipt.save(Path(folder.name) / "preview.png", dpi=(DPI, DPI), compress_level=3)
@@ -242,10 +242,13 @@ def parse_settings(values):
     for name in ("scale_percent", "darkness", "contrast", "threshold"):
         if type(merged[name]) is not int:
             raise RequestError(400, f"{name} must be a whole number.")
+    for name in ("auto_levels", "invert"):
+        if type(merged[name]) is not bool:
+            raise RequestError(400, f"{name} must be true or false.")
     angle = merged["rotation"]
     if (type(angle) not in (int, float) or not -360 <= angle <= 360 or not math.isfinite(angle)
-            or type(merged["auto_levels"]) is not bool or not isinstance(merged["mode"], str)):
-        raise RequestError(400, "Choose a valid rotation, tone mode and auto levels setting.")
+            or not isinstance(merged["mode"], str)):
+        raise RequestError(400, "Choose a valid rotation and tone mode.")
     for name, low, high in (("scale_percent", 10, 100), ("darkness", -100, 100),
                             ("contrast", 50, 200), ("threshold", 0, 255)):
         if not low <= merged[name] <= high:

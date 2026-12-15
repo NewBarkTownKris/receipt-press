@@ -10,7 +10,7 @@ from pathlib import Path
 
 @unittest.skipUnless(os.getenv("RECEIPT_PRESS_TEST_URL"), "Set RECEIPT_PRESS_TEST_URL to a configured test server.")
 class BrowserWorkflowTests(unittest.TestCase):
-    def test_upload_rotate_and_export_on_desktop_and_phone(self):
+    def test_upload_rotate_invert_and_export_on_desktop_and_phone(self):
         from PIL import Image
         from playwright.sync_api import expect, sync_playwright
 
@@ -42,6 +42,9 @@ class BrowserWorkflowTests(unittest.TestCase):
                     })
                     expect(page.locator("#source-name")).to_have_text(filename)
                     expect(page.locator("#print")).to_have_text("Print image")
+                    invert = page.get_by_role("checkbox", name="Invert tones")
+                    expect(invert).not_to_be_checked()
+                    invert.check()
                     page.locator("#right").click()
                     expect(page.locator("#rotation")).to_have_value("90")
                     expect(page.locator("#paper img")).to_have_js_property("naturalHeight", 1024)
@@ -68,6 +71,11 @@ class BrowserWorkflowTests(unittest.TestCase):
                     self.assertTrue(displayed.ok)
                     page.locator("#view").select_option("original")
                     expect(picture).to_have_attribute("alt", "Original image at the selected print size")
+                    original = context.request.get(picture.evaluate("image => image.src"))
+                    self.assertTrue(original.ok)
+                    with Image.open(io.BytesIO(original.body())) as unaltered:
+                        self.assertEqual(unaltered.getpixel((256, 128)), (0, 0, 0))
+                        self.assertEqual(unaltered.getpixel((256, 896)), (255, 255, 255))
                     with page.expect_download() as pending:
                         page.locator("#save").click()
                     path = Path(directory) / f"receipt-{width}.png"
@@ -75,8 +83,15 @@ class BrowserWorkflowTests(unittest.TestCase):
                     self.assertEqual(path.read_bytes(), displayed.body())
                     with Image.open(path) as exported:
                         self.assertEqual((exported.mode, exported.size), ("1", (512, 1024)))
-                        self.assertEqual(exported.getpixel((256, 128)), 0)
-                        self.assertEqual(exported.getpixel((256, 896)), 255)
+                        self.assertEqual(exported.getpixel((256, 128)), 255)
+                        self.assertEqual(exported.getpixel((256, 896)), 0)
+                    page.reload()
+                    expect(invert).to_be_checked()
+                    page.get_by_role("button", name="Reset adjustments").click()
+                    expect(invert).not_to_be_checked()
+                    page.reload()
+                    expect(page.locator("#print")).to_be_enabled()
+                    expect(invert).not_to_be_checked()
                     self.assertFalse(attempted_prints)
             browser.close()
 

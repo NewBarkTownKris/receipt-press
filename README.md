@@ -73,13 +73,14 @@ For a local CUPS queue, omit `server`. The optional `name` is a display label. P
 - **Print width** sets the physical size. At 100% the image spans about 72.2 mm. Smaller images stay centered and retain their proportions.
 - **Rotate left** and **Rotate right** turn the image 90°. To straighten a scan, enter an **Angle** in 0.1° increments. Positive angles turn clockwise. The app fits the entire rotated image to the selected print width.
 - **Photo dither** preserves gradients. For a faded scan, enable **Auto levels** and raise **Darkness** until the midtones look right. **Ordered dither** gives shaded illustrations a regular dot pattern.
+- In the web editor, select **Tone & detail → Invert tones** to turn light lettering on a dark background into dark lettering on white paper. You can then adjust darkness, contrast and dithering as usual.
 - **Black & white threshold** works well for lettering and logos. Increase **Threshold** to pick up paler marks.
 - **Fit receipt** shows the whole image. Use **+**, **−** or **Ctrl + mouse wheel** to zoom, then drag or scroll to inspect detail.
 - **Print image** submits the prepared dots directly to the configured queue. **Save PNG** exports the same bitmap. The **Open image** menu includes a short tone test strip for comparing your preview with paper.
 
 ## Calibrate from a paper strip
 
-Open the [TM-T70II calibration chart](calibration/tm-t70ii-calibration.png) in Receipt Press. To preserve its one-bit samples, set **Print width** to **100%**, **Angle** to **0°**, **Black & white threshold** to **128**, **Darkness** to **0**, **Contrast** to **100%**, and **Auto levels** off. On paper, measure the 50 mm ruler and inspect the 1-, 2-, and 3-dot line pairs. If the ruler is off, check print scaling before judging tones.
+Open the [TM-T70II calibration chart](calibration/tm-t70ii-calibration.png) in Receipt Press. To preserve its one-bit samples, set **Print width** to **100%**, **Angle** to **0°**, **Black & white threshold** to **128**, **Darkness** to **0**, **Contrast** to **100%**, and **Auto levels** off. In the web editor, also turn **Invert tones** off. On paper, measure the 50 mm ruler and inspect the 1-, 2-, and 3-dot line pairs. If the ruler is off, check print scaling before judging tones.
 
 Each sample repeats a shaded image and three gray `e8` pairs. Below them, the upper band contains the tone strip's eleven gray steps and the lower band is its continuous ramp. Leave **Auto levels** off to reproduce the comparisons.
 
