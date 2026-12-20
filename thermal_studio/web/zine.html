@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f1e9">
+  <title>Mini-zine studio · Receipt Press</title>
+  <link rel="stylesheet" href="/zine.css">
+  <script src="/zine.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="mast-title"><a href="/" aria-label="Receipt Press image editor">Receipt Press</a><h1>Mini-zine studio</h1></div>
+    <div class="project-files">
+      <button id="open-project" disabled>Open project</button>
+      <button id="save-project" disabled>Save project</button>
+      <input id="project-file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <main>
+    <section class="proof" aria-label="Zine print preview">
+      <div class="proof-tools">
+        <div class="tool"><label for="scope">Output</label><select id="scope" disabled>
+          <option value="page">Current page</option><option value="strip">Whole zine</option>
+        </select></div>
+        <div class="tool"><label for="zoom">Zoom</label><select id="zoom">
+          <option value="fit">Fit proof</option><option value="width">Fit width</option>
+          <option value="50">50%</option><option value="100">100%</option><option value="200">200%</option>
+          <option value="400">400%</option>
+        </select></div>
+      </div>
+      <div id="viewport" tabindex="0" aria-label="Zine proof, scroll to inspect">
+        <div id="mat"><p id="empty">Preparing the page…</p><div id="paper" hidden></div></div>
+      </div>
+      <div class="proof-spec"><span id="proof-label">Print proof</span><span id="dimensions">512 dots · 180 dpi</span></div>
+    </section>
+
+    <aside class="inspector" aria-label="Zine editor" tabindex="0">
+      <fieldset id="controls" disabled>
+        <section class="edit-group">
+          <div class="group-title"><h2>Pages</h2><button id="add-page">Add page</button></div>
+          <label class="sr-only" for="page-select">Editing page</label><select id="page-select"></select>
+          <div class="sequence"><button id="earlier">Move earlier</button><button id="later">Move later</button><button id="remove-page">Remove page</button></div>
+          <label for="template">Template</label><select id="template"></select>
+          <label for="title">Page title</label><input id="title" type="text" maxlength="64" autocomplete="off">
+          <label for="subtitle">Page text</label><textarea id="subtitle" maxlength="160" rows="2"></textarea>
+          <button class="text-action" id="undo" hidden>Undo page change</button>
+        </section>
+        <section class="edit-group">
+          <div class="group-title"><h2>Images</h2></div>
+          <label for="panel-select">Editing panel</label><select id="panel-select"></select>
+          <label for="asset">Image source</label>
+          <div class="source-row"><select id="asset"></select><button id="upload">Upload</button></div>
+          <input type="file" id="panel-file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,.jpg,.jpeg,.png,.webp,.gif,.avif" hidden>
+          <button class="text-action" id="clean-assets" hidden>Remove unused uploads</button>
+          <details class="framing"><summary>Image framing</summary>
+            <label for="panel-rotation">Clockwise rotation</label><select id="panel-rotation">
+              <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
+            </select>
+            <div class="range"><label for="focus-x">Horizontal focus <output for="focus-x" id="focus-x-value">50%</output></label>
+              <input type="range" id="focus-x" min="0" max="100" value="50"></div>
+            <div class="range"><label for="focus-y">Vertical focus <output for="focus-y" id="focus-y-value">50%</output></label>
+              <input type="range" id="focus-y" min="0" max="100" value="50"></div>
+          </details>
+          <label for="caption">Panel caption</label><textarea id="caption" maxlength="72" rows="2"></textarea>
+          <label for="mode">Halftone</label><select id="mode">
+            <option value="photo">Floyd–Steinberg</option><option value="ordered">Ordered · 4 × 4 Bayer</option>
+            <option value="threshold">Black &amp; white threshold</option>
+          </select>
+          <div class="checks"><label><input type="checkbox" id="auto">Auto levels</label><label><input type="checkbox" id="invert">Invert tones</label></div>
+          <div class="range"><label for="darkness">Darkness <output for="darkness" id="darkness-value">0</output></label>
+            <input type="range" id="darkness" min="-100" max="100" value="0"></div>
+          <div class="range"><label for="contrast">Contrast <output for="contrast" id="contrast-value">100%</output></label>
+            <input type="range" id="contrast" min="50" max="200" value="100"></div>
+          <div class="range" id="threshold-control" hidden><label for="threshold">Threshold <output for="threshold" id="threshold-value">128</output></label>
+            <input type="range" id="threshold" min="0" max="255" value="128"></div>
+        </section>
+      </fieldset>
+    </aside>
+  </main>
+
+  <footer>
+    <div class="status-line"><p id="status" role="status" aria-live="polite">Connecting…</p><button id="retry" hidden>Retry</button></div>
+    <div class="actions"><button id="save-png" disabled>Save PNG</button><button class="primary" id="print" disabled>Print page</button></div>
+  </footer>
+  <noscript>Enable JavaScript to edit a mini-zine.</noscript>
+</body>
+</html>

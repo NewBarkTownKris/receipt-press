@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "template": "collectible-receipt",
+      "title": "Pressure register",
+      "subtitle": "Salvaged from the east pump room. Needle at rest. Glass intact.",
+      "panels": [
+        {
+          "asset": "frame-05",
+          "caption": "Dial face, enamel and glass",
+          "settings": {
+            "mode": "photo",
+            "darkness": -12,
+            "contrast": 122,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        }
+      ]
+    }
+  ],
+  "assets": {}
+}

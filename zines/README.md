@@ -1,0 +1,42 @@
+# Night Shift
+
+A five-page thermal mini-zine from a fictional freight-depot archive. Six original AI-generated grayscale plates follow a rail switch, a shed doorway, a coil of cable, platform steps, a pressure gauge and overhead lines. The editable projects keep those continuous-tone sources available for a fresh halftone on every render.
+
+[Open the five-page project](night-shift.zine.json) · [Full-length print PNG](examples/night-shift.png)
+
+![Five finished layouts, in order: photographic essay, negative collage, experimental typography, contact sheet and collectible receipt](preview.jpg)
+
+| Page | Editable project | Finished PNG |
+| --- | --- | --- |
+| Photographic essay | [Template](../thermal_studio/zine_templates/photographic-essay.json) | [PNG](examples/photographic-essay.png) |
+| Negative collage | [Template](../thermal_studio/zine_templates/negative-collage.json) | [PNG](examples/negative-collage.png) |
+| Experimental typography | [Template](../thermal_studio/zine_templates/experimental-typography.json) | [PNG](examples/experimental-typography.png) |
+| Contact sheet | [Template](../thermal_studio/zine_templates/contact-sheet.json) | [PNG](examples/contact-sheet.png) |
+| Collectible receipt | [Template](../thermal_studio/zine_templates/collectible-receipt.json) | [PNG](examples/collectible-receipt.png) |
+
+## Edit an issue
+
+1. In Receipt Press, open the zine studio at `/zine`. Start with a template or open a saved project. Each page has a layout, a title, a subtitle and individually captioned image slots.
+2. Select a slot and choose a bundled frame or upload a photo. Under **Image framing**, rotate the image or move the crop across its width or height to bring the subject into the frame. Receipt Press crops the continuous-tone image before halftoning it at the panel’s exact dot size.
+3. Under **Halftone**, start with **Floyd–Steinberg** for the wet rails and shadows, **Ordered · 4 × 4 Bayer** for the cables or metal siding, or **Black & white threshold** for a stark silhouette. Invert individual panels for a negative. Watch a single panel as you adjust darkness or contrast.
+4. Add or rearrange pages to build an issue of up to 12 pages. Save the project JSON to keep the text, page order, panel settings and embedded copies of your uploads. Bundled plates are referenced by ID. Reopen the JSON to make another edition.
+5. Select a page or the full strip and export the PNG. The web preview, download and print action use the same prepared raster.
+
+## Generate from Python
+
+From the repository root with Python 3.11+ and Pillow 11.3+, render the complete issue or just its second page:
+
+```sh
+python -m thermal_studio.zine zines/night-shift.zine.json -o night-shift.png
+python -m thermal_studio.zine zines/night-shift.zine.json --page 2 -o negative.png
+```
+
+The CLI and WebUI use the same layout and panel renderer. For a reusable starting point, copy any template JSON above. Edit the text fields or each panel's `settings`. The three `mode` values are `photo`, `ordered` and `threshold`. To adjust a panel’s crop, add a `framing` object alongside its `settings`, such as `{"x": 50, "y": 0, "rotation": 90}` for a clockwise quarter-turn and a top-centered crop. Coordinates are whole percentages of the available crop travel. The default is centered at zero rotation.
+
+## Print on an Epson TM-T70II
+
+Use the **80 mm roll** and the **180 dpi, 512-dot** profile used by Receipt Press. Each page is **512 × 720 dots**, about **72.2 × 101.6 mm** of image on paper. The five-page issue is **512 × 3,600 dots**, or **508 mm** before feed and cut.
+
+- From the zine studio, choose a single page for one cut per page, or print the complete strip for an accordion zine. Fold the strip at the page boundaries, every 101.6 mm of image, alternating fold direction.
+- If reopening an exported PNG in the image editor, set width **100%**, rotation **0°**, mode **Black & white threshold**, threshold **128**, darkness **0**, and contrast **100%**. Turn **Auto levels** and **Invert tones** off. These settings preserve the halftone dots already in the file.
+- For a new roll, use the [calibration chart](../calibration/tm-t70ii-calibration.png). Check the 50 mm ruler first. If shadow detail fills in, reduce darkness on that panel in the editable project and export again.

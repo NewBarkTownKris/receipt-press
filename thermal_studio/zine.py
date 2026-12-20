@@ -1,0 +1,362 @@
+"""Compose native-dot archive pages from editable Receipt Press zine projects."""
+
+import argparse
+from functools import lru_cache
+import json
+from pathlib import Path
+import re
+import zlib
+
+from PIL import Image, ImageDraw, ImageFont
+
+from .imaging import DPI, HEAD_DOTS, MAX_HEIGHT, Settings, render_panel
+from .printer import prepare_receipt
+
+
+PAGE_HEIGHT = 720
+MAX_PAGES = 12
+TEMPLATE_DIR = Path(__file__).with_name("zine_templates")
+
+# Coordinates are print dots. Each image is cropped and screened at its
+# final frame size, so adjacent photographs never share error-diffusion state.
+PANEL_BOXES = {
+    "photographic-essay": [(20, 118, 492, 416), (20, 478, 242, 629)],
+    "negative-collage": [(23, 162, 310, 387), (280, 213, 488, 421), (52, 390, 461, 521)],
+    "experimental-typography": [(18, 311, 494, 396), (315, 454, 494, 622)],
+    "contact-sheet": [(x, y, x + 216, y + 107) for y in (166, 337, 508) for x in (29, 269)],
+    "collectible-receipt": [(50, 135, 462, 420)],
+}
+SETTING_LIMITS = {"darkness": (-100, 100), "contrast": (50, 200), "threshold": (0, 255)}
+MODE_NAMES = ("photo", "ordered", "threshold")
+
+
+def load_templates():
+    """Return fresh editable pages, in publication order."""
+    return {
+        kind: json.loads((TEMPLATE_DIR / f"{kind}.json").read_text(encoding="utf-8"))["pages"][0]
+        for kind in PANEL_BOXES
+    }
+
+
+def _text_field(data, key, limit):
+    value = data.get(key)
+    if not isinstance(value, str) or len(value) > limit or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]", value):
+        raise ValueError(f"Enter up to {limit} characters for {key}.")
+
+
+def validate_page(page):
+    if not isinstance(page, dict):
+        raise ValueError("Expected an editable zine page.")
+    kind = page.get("template")
+    if not isinstance(kind, str) or kind not in PANEL_BOXES:
+        raise ValueError("Choose a zine template.")
+    _text_field(page, "title", 64)
+    _text_field(page, "subtitle", 160)
+    panels = page.get("panels")
+    if not isinstance(panels, list) or len(panels) != len(PANEL_BOXES[kind]):
+        raise ValueError(f"This template has {len(PANEL_BOXES[kind])} image panels.")
+    for panel in panels:
+        if not isinstance(panel, dict) or not isinstance(panel.get("asset"), str) or not re.fullmatch(
+            r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", panel["asset"]
+        ):
+            raise ValueError("Choose a valid image for every panel.")
+        _text_field(panel, "caption", 72)
+        framing = panel.get("framing", {})
+        if not isinstance(framing, dict) or framing.keys() - {"x", "y", "rotation"}:
+            raise ValueError("Unexpected image framing controls.")
+        for axis in ("x", "y"):
+            anchor = framing.get(axis, 50)
+            if type(anchor) is not int or not 0 <= anchor <= 100:
+                raise ValueError("Crop positions must be whole percentages from 0 to 100.")
+        turn = framing.get("rotation", 0)
+        if type(turn) is not int or turn not in (0, 90, 180, 270):
+            raise ValueError("Rotate a zine panel by 0, 90, 180 or 270 degrees.")
+        settings = panel.get("settings")
+        allowed = {"mode", "auto_levels", "invert", *SETTING_LIMITS}
+        if not isinstance(settings, dict) or settings.keys() - allowed:
+            raise ValueError("Unexpected panel settings.")
+        if settings.get("mode", "photo") not in MODE_NAMES:
+            raise ValueError("Choose photo, ordered or threshold for each image.")
+        for name in ("auto_levels", "invert"):
+            if name in settings and type(settings[name]) is not bool:
+                raise ValueError(f"{name} must be true or false.")
+        for name, (low, high) in SETTING_LIMITS.items():
+            if name in settings and (type(settings[name]) is not int or not low <= settings[name] <= high):
+                raise ValueError(f"{name} must be a whole number from {low} to {high}.")
+
+
+def validate_project(project):
+    if not isinstance(project, dict) or type(project.get("version")) is not int or project["version"] != 1:
+        raise ValueError("Expected a version 1 Receipt Press zine project.")
+    pages = project.get("pages")
+    if not isinstance(pages, list) or not 1 <= len(pages) <= MAX_PAGES:
+        raise ValueError(f"A zine must contain between 1 and {MAX_PAGES} pages.")
+    assets = project.get("assets")
+    if not isinstance(assets, dict):
+        raise ValueError("Expected a project image collection.")
+    for page in pages:
+        validate_page(page)
+        for panel in page["panels"]:
+            key = panel["asset"]
+            if key not in assets and not re.fullmatch(r"frame-0[1-6]", key):
+                raise ValueError("A panel references an unknown image.")
+
+
+@lru_cache(maxsize=180)
+def _font(face, size):
+    try:
+        return ImageFont.truetype(f"DejaVu{face}.ttf", size)
+    except OSError:
+        return ImageFont.load_default(size=size)
+
+
+def _wrap(paragraphs, face, width):
+    """Keep deliberate line breaks; wrap words and split oversized tokens."""
+    lines = []
+    for paragraph in paragraphs:
+        line = ""
+        for word in paragraph.split():
+            candidate = f"{line} {word}" if line else word
+            if face.getlength(candidate) <= width:
+                line = candidate
+                continue
+            if line:
+                lines.append(line)
+            line = ""
+            for ch in word:
+                if line and face.getlength(line + ch) > width:
+                    lines.append(line)
+                    line = ""
+                line += ch
+        lines.append(line)
+    return lines
+
+
+class _Page:
+    """Typeset and paste directly on the head's native one-bit grid."""
+
+    def __init__(self, data, load_asset, number, count):
+        self.image = Image.new("1", (HEAD_DOTS, PAGE_HEIGHT), 255)
+        self.ink = ImageDraw.Draw(self.image)
+        self.data = data
+        self.load_asset = load_asset
+        self.folio = f"{number:02d} / {count:02d}"
+
+    def label(self, x, y, text, *, size=14, color=0, right=False):
+        self.ink.text((x, y), text, font=_font("SansMono", size), anchor="rt" if right else "lt", fill=color)
+
+    def text(self, box, text, face="SansMono", size=17, color=0):
+        """Fit editable text before rasterization; ordinary copy stays at the design size."""
+        left, top, right, bottom = box
+        if not text.strip():
+            return
+        # Preserve intentional breaks and one blank line between paragraphs.
+        # A pocket-sized caption can hold only a handful of explicit lines:
+        # wrap the excess as prose so the last line of copy is still printable.
+        paragraphs = re.split(r"\r\n?|\n", text.strip())
+        paragraphs = [line for i, line in enumerate(paragraphs)
+                      if line.strip() or i == 0 or paragraphs[i - 1].strip()]
+        limit = max(1, (bottom - top) // 10)
+        if len(paragraphs) > limit:
+            paragraphs = paragraphs[:limit - 1] + [" ".join(paragraphs[limit - 1:])]
+        for px in range(size, 3, -1):
+            font = _font(face, px)
+            lines = _wrap(paragraphs, font, right - left - 2)
+            heights = [font.getbbox(line, anchor="lt")[3] if line else max(2, px // 2) for line in lines]
+            gap = max(2, px // 6)
+            if sum(heights) + gap * (len(lines) - 1) <= bottom - top:
+                break
+        for line, height in zip(lines, heights):
+            self.ink.text((left + 1, top), line, font=font, anchor="lt", fill=color)
+            top += height + gap
+
+    def panel(self, index):
+        panel = self.data["panels"][index]
+        left, top, right, bottom = PANEL_BOXES[self.data["template"]][index]
+        image = self.load_asset(panel["asset"])
+        dots = render_panel(image, (right - left, bottom - top), Settings(**panel["settings"]),
+                            **panel.get("framing", {}))
+        self.image.paste(dots, (left, top))
+
+    def caption(self, index, box, **style):
+        self.text(box, self.data["panels"][index]["caption"], **style)
+
+    def rule(self, y, *, left=20, right=492, width=1):
+        self.ink.line((left, y, right - 1, y), fill=0, width=width)
+
+    def folio_line(self, slug):
+        self.rule(682, width=2)
+        self.label(20, 691, slug, size=13)
+        self.label(492, 691, self.folio, size=13, right=True)
+
+
+def _essay(p):
+    p.label(20, 15, "MUNICIPAL FREIGHT ARCHIVE")
+    p.label(492, 15, "FIELD NOTES", right=True)
+    p.rule(38, width=3)
+    p.text((18, 49, 494, 109), p.data["title"], "Serif-Bold", 49)
+    p.panel(0)
+    p.label(20, 427, "A.", size=16)
+    p.caption(0, (52, 427, 492, 465), size=16)
+    p.rule(468)
+    p.panel(1)
+    p.caption(1, (20, 638, 242, 676), size=14)
+    p.label(260, 483, "B.   FIELD ENTRY", size=13)
+    p.text((259, 511, 491, 674), p.data["subtitle"], "Serif", 21)
+    p.folio_line("FIELD NOTEBOOK   /   PHOTO ESSAY")
+
+
+def _negative(p):
+    p.label(20, 16, "DARKROOM  /  TEST PRINT")
+    p.label(492, 16, p.folio, right=True)
+    p.rule(39)
+    p.text((17, 49, 493, 110), p.data["title"].upper(), "Sans-Bold", 54)
+    p.text((20, 113, 492, 155), p.data["subtitle"], size=15)
+    for i, (x, y, end_x, end_y) in enumerate(PANEL_BOXES["negative-collage"]):
+        # White torn edges and an offset black key distinguish overlapping scraps.
+        teeth = [(a, end_y + 4 + (a // 7 % 3)) for a in range(x - 4, end_x + 5, 5)]
+        p.ink.polygon([(x - 5, y - 4), (end_x + 4, y - 4), (end_x + 6, end_y + 5),
+                       *reversed(teeth)], fill=255, outline=0)
+        p.panel(i)
+        p.ink.rectangle((x + 6, y + 6, x + 32, y + 24), fill=0)
+        p.label(x + 10, y + 8, f"{i + 1:02d}", color=255, size=14)
+    for i in range(3):
+        y = 537 + i * 47
+        p.rule(y)
+        p.label(20, y + 9, f"0{i + 1}/", size=14)
+        p.caption(i, (65, y + 8, 492, y + 45), size=16)
+    p.folio_line("REASSEMBLED NEGATIVES")
+
+
+def _typography(p):
+    p.label(18, 15, "TRANSMISSION STUDY")
+    p.label(494, 15, p.folio, right=True)
+    p.ink.rectangle((18, 40, 493, 281), fill=0)
+    # Two offset slices make a repeatable photocopier slip in the headline.
+    p.text((30, 54, 478, 278), p.data["title"].upper(), "Sans-Bold", 108, color=255)
+    for top, height, shift in ((115, 7, 4), (177, 11, -4)):
+        band = p.image.crop((27, top, 483, top + height))
+        p.image.paste(band, (27 + shift, top))
+    p.label(19, 289, "A   /   TRANSMIT", size=13)
+    p.panel(0)
+    p.caption(0, (18, 404, 494, 444), size=16)
+    p.rule(445, left=18, right=494, width=2)
+    p.text((18, 460, 298, 661), p.data["subtitle"], "Serif", 32)
+    p.panel(1)
+    p.caption(1, (315, 629, 494, 679), size=15)
+    p.folio_line("B   /   RETURN CHANNEL")
+
+
+def _contact(p):
+    p.label(20, 15, "NEGATIVE FILE")
+    p.label(492, 15, "CONTACT PROOF", right=True)
+    p.rule(38, width=2)
+    p.text((19, 49, 493, 99), p.data["title"], "Serif-Bold", 43)
+    p.text((20, 105, 492, 150), p.data["subtitle"], size=15)
+    p.ink.rectangle((10, 156, 501, 670), fill=0)
+    for i, (x, y, end_x, end_y) in enumerate(PANEL_BOXES["contact-sheet"]):
+        p.panel(i)
+        p.label(x, end_y + 8, f"{i + 1:02d}", color=255, size=14)
+        p.caption(i, (x + 26, end_y + 7, end_x, y + 158), color=255, size=15)
+    for y in range(166, 663, 22):
+        for x in (14, 491):
+            p.ink.rectangle((x, y, x + 5, y + 8), fill=255)
+    p.folio_line("SILVER FILE    /    EXPOSURES 1–6")
+
+
+def _receipt(p):
+    # A human-readable inventory mark is repeated on the detachable stub.
+    # Explicit defaults and projects saved before framing have the same mark.
+    panel = p.data["panels"][0].copy()
+    framing = panel.pop("framing", {})
+    defaults = {"x": 50, "y": 50, "rotation": 0}
+    adjusted = {name: value for name, value in framing.items() if value != defaults[name]}
+    if adjusted:
+        panel["framing"] = adjusted
+    record = json.dumps(dict(p.data, panels=[panel]), ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode()
+    serial = f"{zlib.crc32(record):08X}"
+    p.label(24, 14, "MUNICIPAL STORES")
+    p.label(488, 14, "OBJECT RECEIPT", right=True)
+    p.rule(37, left=24, right=488, width=4)
+    p.text((23, 50, 488, 111), p.data["title"], "Serif-Bold", 48)
+    p.label(50, 115, "ACCESSION " + serial, size=13)
+    p.ink.rectangle((45, 130, 466, 424), outline=0, width=2)
+    p.panel(0)
+    p.caption(0, (49, 436, 462, 473), face="Sans-Bold", size=23)
+    p.rule(480, left=50, right=462)
+    p.text((49, 493, 462, 570), p.data["subtitle"], "SansMono", 17)
+    for x in range(8, 503, 12):
+        p.ink.line((x, 585, x + 6, 585), fill=0)
+    p.label(25, 602, "CLAIM CHECK", size=16)
+    p.label(487, 602, p.folio, right=True)
+    p.text((24, 630, 305, 677), serial, "SansMono-Bold", 38)
+    # Punch marks encode the same eight hexadecimal digits, four bits per column.
+    for column, digit in enumerate(serial):
+        for row in range(4):
+            x, y = 362 + 16 * column, 627 + 10 * row
+            p.ink.rectangle((x, y, x + 9, y + 6), outline=0, fill=0 if int(digit, 16) & (8 >> row) else 255)
+    p.rule(681, left=24, right=488, width=3)
+    p.label(25, 691, "KEEP WITH OBJECT", size=13)
+
+
+_LAYOUTS = {
+    "photographic-essay": _essay,
+    "negative-collage": _negative,
+    "experimental-typography": _typography,
+    "contact-sheet": _contact,
+    "collectible-receipt": _receipt,
+}
+
+
+def render_page(page, load_asset, *, page_number=1, page_count=1):
+    """Return one printer-ready page. The loader resolves the project's asset IDs."""
+    validate_page(page)
+    return _compose(page, load_asset, page_number, page_count)
+
+
+def _compose(page, load_asset, number, count):
+    canvas = _Page(page, load_asset, number, count)
+    _LAYOUTS[page["template"]](canvas)
+    return prepare_receipt(canvas.image)
+
+
+def render_project(project, load_asset, page_index=None):
+    """Render a whole strip, or a zero-based page while preserving its printed folio."""
+    validate_project(project)
+    pages = project["pages"]
+    if page_index is not None:
+        if type(page_index) is not int or not 0 <= page_index < len(pages):
+            raise ValueError("Choose a page in this zine.")
+        return _compose(pages[page_index], load_asset, page_index + 1, len(pages))
+    height = len(pages) * PAGE_HEIGHT
+    if height > MAX_HEIGHT:
+        raise ValueError("This zine exceeds the printer's two-metre receipt limit.")
+    strip = Image.new("1", (HEAD_DOTS, height), 255)
+    for i, page in enumerate(pages):
+        strip.paste(_compose(page, load_asset, i + 1, len(pages)), (0, i * PAGE_HEIGHT))
+    return prepare_receipt(strip)
+
+
+def main():
+    from .zine_sources import asset_loader
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path, help="editable project or a bundled template JSON")
+    parser.add_argument("-o", "--output", type=Path, required=True, help="destination one-bit PNG")
+    parser.add_argument("--page", type=int, help="one-based page number (default: the entire strip)")
+    args = parser.parse_args()
+    if args.project.resolve() == args.output.resolve():
+        parser.error("Choose a different output path from your project.")
+    try:
+        project = json.loads(args.project.read_text(encoding="utf-8"))
+        validate_project(project)
+        index = None if args.page is None else args.page - 1
+        image = render_project(project, asset_loader(project), index)
+        image.save(args.output, format="PNG", dpi=(DPI, DPI))
+    except (OSError, ValueError) as exc:
+        parser.exit(1, f"{parser.prog}: {exc}\n")
+    print(f"{args.output}  ({image.width} × {image.height} dots, 1-bit, {DPI} dpi)")
+
+
+if __name__ == "__main__":
+    main()

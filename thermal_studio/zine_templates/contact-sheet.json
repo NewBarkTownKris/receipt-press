@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "template": "contact-sheet",
+      "title": "Night shift / roll 07",
+      "subtitle": "Last walk of the municipal freight yard. Six frames, in exposure order.",
+      "panels": [
+        {
+          "asset": "frame-01",
+          "caption": "Switch points",
+          "settings": {
+            "mode": "photo",
+            "darkness": -4,
+            "contrast": 112,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-02",
+          "caption": "Shed door",
+          "settings": {
+            "mode": "photo",
+            "darkness": -5,
+            "contrast": 110,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-03",
+          "caption": "Coiled cable",
+          "settings": {
+            "mode": "ordered",
+            "darkness": -9,
+            "contrast": 112,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-04",
+          "caption": "Stair rail",
+          "settings": {
+            "mode": "photo",
+            "darkness": -8,
+            "contrast": 114,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-05",
+          "caption": "Pressure dial",
+          "settings": {
+            "mode": "ordered",
+            "darkness": -4,
+            "contrast": 112,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-06",
+          "caption": "Pole hardware",
+          "settings": {
+            "mode": "photo",
+            "darkness": -8,
+            "contrast": 112,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        }
+      ]
+    }
+  ],
+  "assets": {}
+}

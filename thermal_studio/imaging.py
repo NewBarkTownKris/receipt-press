@@ -48,6 +48,14 @@ def _opaque(image: Image.Image, background: str = "white") -> Image.Image:
     return image
 
 
+def _pixels(image: Image.Image, mode: str, invert: bool) -> Image.Image:
+    # Black beneath alpha becomes white paper after inversion.
+    image = _opaque(image, "black" if invert else "white")
+    if image.mode != mode:
+        image = image.convert(mode)
+    return ImageOps.invert(image) if invert else image
+
+
 def load_image(path: str | Path, *, preserve_alpha: bool = False) -> Image.Image:
     """Load the first frame upright, flattening transparency unless requested."""
     try:
@@ -126,13 +134,8 @@ def _fit_rotated(image: Image.Image, settings: Settings, mode: str, *, invert: b
         # scan diagonally could otherwise allocate a huge, mostly blank square.
         size = (max(1, round(scale * image.width)), max(1, round(scale * image.height)))
 
-    # Black beneath alpha becomes white paper after inversion. Invert the image
-    # before rotation so the extra canvas around a straightened scan stays white.
-    image = _opaque(image, "black" if invert else "white")
-    if image.mode != mode:
-        image = image.convert(mode)
-    if invert:
-        image = ImageOps.invert(image)
+    # Invert before rotation so the extra canvas around a straightened scan stays white.
+    image = _pixels(image, mode, invert)
     fitted = image.resize(size, Image.Resampling.LANCZOS, reducing_gap=3)
     if quarter_turn:
         return fitted.rotate(-angle, expand=True) if angle else fitted
@@ -156,8 +159,7 @@ def original_on_paper(image: Image.Image, settings: Settings) -> Image.Image:
     return _center_on_paper(_fit_rotated(image, settings, "RGB"))
 
 
-def render(image: Image.Image, settings: Settings = Settings()) -> Image.Image:
-    """Fit and rotate at dot resolution, adjust tones, then halftone on the roll."""
+def _halftone(grey: Image.Image, settings: Settings) -> Image.Image:
     for value, low, high, label in (
         (settings.darkness, -100, 100, "Darkness"),
         (settings.contrast, 50, 200, "Contrast"),
@@ -168,12 +170,26 @@ def render(image: Image.Image, settings: Settings = Settings()) -> Image.Image:
     if settings.mode not in ("photo", "ordered", "threshold"):
         raise ValueError("Choose photo, ordered or threshold rendering.")
 
-    grey = _tones(_fit_rotated(image, settings, "L", invert=settings.invert), settings)
-
+    grey = _tones(grey, settings)
     if settings.mode == "photo":
-        dots = grey.convert("1", dither=Image.Dither.FLOYDSTEINBERG)
-    elif settings.mode == "ordered":
-        dots = _ordered(grey)
-    else:
-        dots = grey.point(lambda value: 0 if value < settings.threshold else 255, "1")
-    return _center_on_paper(dots)
+        return grey.convert("1", dither=Image.Dither.FLOYDSTEINBERG)
+    if settings.mode == "ordered":
+        return _ordered(grey)
+    return grey.point(lambda value: 0 if value < settings.threshold else 255, "1")
+
+
+def render_panel(image: Image.Image, size: tuple[int, int], settings: Settings, *,
+                 x: int = 50, y: int = 50, rotation: int = 0) -> Image.Image:
+    """Rotate and position a crop before screening at a zine frame's exact dot size."""
+    _check_dimensions(image)
+    grey = _pixels(_upright(image), "L", settings.invert)
+    if rotation:
+        grey = grey.rotate(-rotation, expand=True)
+    fitted = ImageOps.fit(grey, size, method=Image.Resampling.LANCZOS, centering=(x / 100, y / 100))
+    return _halftone(fitted, settings)
+
+
+def render(image: Image.Image, settings: Settings = Settings()) -> Image.Image:
+    """Fit and rotate at dot resolution, adjust tones, then halftone on the roll."""
+    grey = _fit_rotated(image, settings, "L", invert=settings.invert)
+    return _center_on_paper(_halftone(grey, settings))

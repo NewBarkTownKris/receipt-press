@@ -4,5 +4,9 @@
 !thermal_studio/*.py
 !thermal_studio/web/
 !thermal_studio/web/**
+!thermal_studio/zine_assets/
+!thermal_studio/zine_assets/*.jpg
+!thermal_studio/zine_templates/
+!thermal_studio/zine_templates/*.json
 **/__pycache__
 **/*.pyc

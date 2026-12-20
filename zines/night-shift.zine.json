@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "template": "photographic-essay",
+      "title": "After the last train",
+      "subtitle": "Rain held the light long after the lamps went out. I followed the shining rail until it split in two.",
+      "panels": [
+        {
+          "asset": "frame-01",
+          "caption": "The switch, facing east. Water gathers on the idle tongue.",
+          "settings": {
+            "mode": "photo",
+            "darkness": -6,
+            "contrast": 112,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-02",
+          "caption": "One door still open at the far end of the shed.",
+          "settings": {
+            "mode": "ordered",
+            "darkness": -8,
+            "contrast": 110,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        }
+      ]
+    },
+    {
+      "template": "negative-collage",
+      "title": "Reversal bath",
+      "subtitle": "Three scraps from the same wet shift. The brightest marks dried black on the second pull.",
+      "panels": [
+        {
+          "asset": "frame-02",
+          "caption": "Door / spill of light on corrugated steel",
+          "settings": {
+            "mode": "photo",
+            "darkness": -17,
+            "contrast": 122,
+            "threshold": 128,
+            "invert": true,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-03",
+          "caption": "Coil / cable lifted from the platform",
+          "settings": {
+            "mode": "ordered",
+            "darkness": -12,
+            "contrast": 126,
+            "threshold": 128,
+            "invert": true,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-06",
+          "caption": "Wire / insulators against the open sky",
+          "settings": {
+            "mode": "threshold",
+            "darkness": 0,
+            "contrast": 105,
+            "threshold": 136,
+            "invert": false,
+            "auto_levels": true
+          }
+        }
+      ]
+    },
+    {
+      "template": "experimental-typography",
+      "title": "CROSS TALK",
+      "subtitle": "The wire holds a note until the next pole takes it.",
+      "panels": [
+        {
+          "asset": "frame-06",
+          "caption": "Carrier wave",
+          "settings": {
+            "mode": "threshold",
+            "darkness": -3,
+            "contrast": 130,
+            "threshold": 136,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-03",
+          "caption": "Return loop",
+          "settings": {
+            "mode": "ordered",
+            "darkness": -12,
+            "contrast": 115,
+            "threshold": 128,
+            "invert": true,
+            "auto_levels": true
+          }
+        }
+      ]
+    },
+    {
+      "template": "contact-sheet",
+      "title": "Night shift / roll 07",
+      "subtitle": "Last walk of the municipal freight yard. Six frames, in exposure order.",
+      "panels": [
+        {
+          "asset": "frame-01",
+          "caption": "Switch points",
+          "settings": {
+            "mode": "photo",
+            "darkness": -4,
+            "contrast": 112,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-02",
+          "caption": "Shed door",
+          "settings": {
+            "mode": "photo",
+            "darkness": -5,
+            "contrast": 110,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-03",
+          "caption": "Coiled cable",
+          "settings": {
+            "mode": "ordered",
+            "darkness": -9,
+            "contrast": 112,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-04",
+          "caption": "Stair rail",
+          "settings": {
+            "mode": "photo",
+            "darkness": -8,
+            "contrast": 114,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-05",
+          "caption": "Pressure dial",
+          "settings": {
+            "mode": "ordered",
+            "darkness": -4,
+            "contrast": 112,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-06",
+          "caption": "Pole hardware",
+          "settings": {
+            "mode": "photo",
+            "darkness": -8,
+            "contrast": 112,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        }
+      ]
+    },
+    {
+      "template": "collectible-receipt",
+      "title": "Pressure register",
+      "subtitle": "Salvaged from the east pump room. Needle at rest. Glass intact.",
+      "panels": [
+        {
+          "asset": "frame-05",
+          "caption": "Dial face, enamel and glass",
+          "settings": {
+            "mode": "photo",
+            "darkness": -12,
+            "contrast": 122,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        }
+      ]
+    }
+  ],
+  "assets": {}
+}

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "template": "experimental-typography",
+      "title": "CROSS TALK",
+      "subtitle": "The wire holds a note until the next pole takes it.",
+      "panels": [
+        {
+          "asset": "frame-06",
+          "caption": "Carrier wave",
+          "settings": {
+            "mode": "threshold",
+            "darkness": -3,
+            "contrast": 130,
+            "threshold": 136,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-03",
+          "caption": "Return loop",
+          "settings": {
+            "mode": "ordered",
+            "darkness": -12,
+            "contrast": 115,
+            "threshold": 128,
+            "invert": true,
+            "auto_levels": true
+          }
+        }
+      ]
+    }
+  ],
+  "assets": {}
+}

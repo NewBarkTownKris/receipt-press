@@ -25,9 +25,12 @@ from PIL import Image
 from .imaging import DPI, HEAD_DOTS, Settings, load_image, original_on_paper, render
 from .printer import load_destination, prepare_receipt, print_receipt
 from .tone_strip import tone_strip
+from .zine import load_templates, render_project
+from .zine_sources import asset_loader
 
 
 UPLOAD_LIMIT = 32 * 1024 * 1024
+ZINE_JSON_LIMIT = 12 * 1024 * 1024
 SESSION_TTL = 30 * 60
 MAX_SESSIONS = 12
 MAX_PRINT_ATTEMPTS = 256
@@ -61,17 +64,32 @@ class Source:
 class Proof:
     id: str
     directory: tempfile.TemporaryDirectory
-    settings: Settings
+    settings: Settings | None  # Single images have a separate original proof.
     height: int
+
+    @classmethod
+    def save(cls, parent, bitmap, *, settings=None, original=None):
+        folder = tempfile.TemporaryDirectory(dir=parent)
+        try:
+            bitmap.save(Path(folder.name) / "preview.png", dpi=(DPI, DPI), compress_level=3)
+            if original is not None:
+                original.save(Path(folder.name) / "original.png", compress_level=3)
+            return cls(token(), folder, settings, bitmap.height)
+        except Exception:
+            folder.cleanup()
+            raise
 
     def describe(self):
         url = "/api/proofs/" + self.id
-        return {
+        result = {
             "proof_id": self.id, "width": HEAD_DOTS, "height": self.height,
-            "image_width": round(HEAD_DOTS * self.settings.scale_percent / 100),
-            "preview_url": url + "/preview.png", "original_url": url + "/original.png",
+            "image_width": HEAD_DOTS, "preview_url": url + "/preview.png",
             "download_url": url + "/download.png",
         }
+        if self.settings is not None:
+            result["image_width"] = round(HEAD_DOTS * self.settings.scale_percent / 100)
+            result["original_url"] = url + "/original.png"
+        return result
 
 
 @dataclass
@@ -82,6 +100,7 @@ class Session:
     lock: threading.Lock = field(default_factory=threading.Lock)
     source: Source | None = None
     proof: Proof | None = None
+    zine_proof: Proof | None = None
     attempts: dict = field(default_factory=dict)
     touched: float = field(default_factory=time.monotonic)
     active: int = 0
@@ -95,7 +114,15 @@ class Session:
     def close(self):
         if self.proof:
             self.proof.directory.cleanup()
+        if self.zine_proof:
+            self.zine_proof.directory.cleanup()
         self.directory.cleanup()
+
+    def current_proof(self, proof_id):
+        for proof in (self.proof, self.zine_proof):
+            if proof is not None and proof.id == proof_id:
+                return proof
+        raise RequestError(409, "This preview is no longer current. Generate a new preview.")
 
 
 class Editor:
@@ -184,24 +211,31 @@ class Editor:
         settings = parse_settings(data.get("settings"))
         if session.proof and settings == session.proof.settings:
             return session.proof.describe()
-        folder = tempfile.TemporaryDirectory(dir=session.directory.name)
-        try:
-            with self.imaging():
-                if self.cached_id != source.id:
-                    path = Path(session.directory.name) / "source"
-                    self.cache(source, tone_strip() if source.sample else load_image(path, preserve_alpha=True))
-                self.cache_touched = time.monotonic()
-                receipt = prepare_receipt(render(self.cached_image, settings))
-                receipt.save(Path(folder.name) / "preview.png", dpi=(DPI, DPI), compress_level=3)
-                original = original_on_paper(self.cached_image, settings)
-                original.save(Path(folder.name) / "original.png", compress_level=3)
-            proof = Proof(token(), folder, settings, receipt.height)
-        except Exception:
-            folder.cleanup()
-            raise
+        with self.imaging():
+            if self.cached_id != source.id:
+                path = Path(session.directory.name) / "source"
+                self.cache(source, tone_strip() if source.sample else load_image(path, preserve_alpha=True))
+            self.cache_touched = time.monotonic()
+            receipt = prepare_receipt(render(self.cached_image, settings))
+            original = original_on_paper(self.cached_image, settings)
+            proof = Proof.save(session.directory.name, receipt, settings=settings, original=original)
         if session.proof:
             session.proof.directory.cleanup()
         session.proof = proof
+        return proof.describe()
+
+    def render_zine(self, session, data):
+        project, index = data.get("project"), data.get("page_index")
+        if not isinstance(project, dict):
+            raise RequestError(400, "Expected a zine project.")
+        if index is not None and (type(index) is not int or index < 0):
+            raise RequestError(400, "Choose a page or the whole zine.")
+        with self.imaging():
+            receipt = render_project(project, asset_loader(project), page_index=index)
+            proof = Proof.save(session.directory.name, receipt)
+        if session.zine_proof:
+            session.zine_proof.directory.cleanup()
+        session.zine_proof = proof
         return proof.describe()
 
     def print(self, session, data):
@@ -216,15 +250,14 @@ class Editor:
             if status != 200:
                 raise RequestError(status, reply)
             return {"job_id": reply}
-        if session.proof is None or session.proof.id != proof_id:
-            raise RequestError(409, "The preview changed. Render the image again before printing.")
+        proof = session.current_proof(proof_id)
         if len(session.attempts) >= MAX_PRINT_ATTEMPTS:
             raise RequestError(429, "This session has reached its print limit.")
         # The session lock serializes retries. Store uncertain outcomes too: a lost
         # CUPS acknowledgement must never trigger an automatic second paper receipt.
         session.attempts[request_id] = (proof_id, 502, "Check the printer queue before printing again.")
         try:
-            with Image.open(Path(session.proof.directory.name) / "preview.png") as bitmap:
+            with Image.open(Path(proof.directory.name) / "preview.png") as bitmap:
                 job = print_receipt(bitmap)
         except (ValueError, OSError, RuntimeError) as exc:
             message = str(exc)
@@ -295,11 +328,11 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def file(self, path, mime, download=False):
+    def file(self, path, mime, download_name=None):
         with path.open("rb") as file:
             self.headers_for(200, mime, os.fstat(file.fileno()).st_size)
-            if download:
-                self.send_header("Content-Disposition", 'attachment; filename="receipt.png"')
+            if download_name:
+                self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
             self.end_headers()
             shutil.copyfileobj(file, self.wfile)
 
@@ -315,8 +348,8 @@ class Handler(BaseHTTPRequestHandler):
                                "The request is too large.")
         return size
 
-    def read_json(self):
-        size = self.read_size(8192)
+    def read_json(self, limit=8192):
+        size = self.read_size(limit)
         if self.headers.get_content_type() != "application/json":
             raise RequestError(415, "Send adjustments as JSON.")
         body = self.rfile.read(size)
@@ -378,8 +411,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/healthz":
                 self.json({"status": "ok"})
                 return
-            if path == "/" or re.fullmatch(r"/[a-zA-Z0-9_-]+\.(?:js|css|svg|png|ico|woff2)", path):
-                asset = ASSETS / ("index.html" if path == "/" else path[1:])
+            if path == "/api/zine/templates":
+                self.json({"templates": load_templates()})
+                return
+            pages = {"/": "index.html", "/zine": "zine.html", "/zine/": "zine.html"}
+            if path in pages or re.fullmatch(r"/[a-zA-Z0-9_-]+\.(?:js|css|svg|png|ico|woff2)", path):
+                asset = ASSETS / pages.get(path, path[1:])
                 if not asset.is_file():
                     raise RequestError(404, "Asset not found.")
                 self.file(asset, mimetypes.guess_type(asset.name)[0] or "application/octet-stream")
@@ -416,6 +453,8 @@ class Handler(BaseHTTPRequestHandler):
                     result = editor.set_source(session, "Tone test strip", None)
                 elif path == "/api/render":
                     result = editor.render(session, self.read_json())
+                elif path == "/api/zine/render":
+                    result = editor.render_zine(session, self.read_json(ZINE_JSON_LIMIT))
                 elif path == "/api/print":
                     result = editor.print(session, self.read_json())
                 else:
@@ -424,10 +463,14 @@ class Handler(BaseHTTPRequestHandler):
                 return
             match = re.fullmatch(r"/api/proofs/([\w-]+)/(preview|original|download)\.png", path)
             if match:
-                if not session.proof or session.proof.id != match[1]:
-                    raise RequestError(409, "This preview is no longer current.")
+                proof = session.current_proof(match[1])
+                if match[2] == "original" and proof.settings is None:
+                    raise RequestError(404, "A zine has only a composed preview.")
                 filename = "original.png" if match[2] == "original" else "preview.png"
-                self.file(Path(session.proof.directory.name) / filename, "image/png", match[2] == "download")
+                download = None
+                if match[2] == "download":
+                    download = "zine.png" if proof is session.zine_proof else "receipt.png"
+                self.file(Path(proof.directory.name) / filename, "image/png", download)
                 return
             raise RequestError(404, "Unknown editor resource.")
 

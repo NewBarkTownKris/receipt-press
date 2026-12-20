@@ -45,6 +45,7 @@ button.primary:enabled:active { background: #153e30; }
 .brand > div { min-width: 0; }
 .brand-mark { width: 32px; height: 38px; color: var(--green); flex: none; }
 .brand p { margin-top: 4px; color: var(--muted); font-size: .89rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.zine-link { color: var(--green); font-size: .89rem; text-underline-offset: 3px; }
 .open-button { flex: none; }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) clamp(285px, 27vw, 360px); min-height: 0; }
 .proof-pane { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr) auto; }

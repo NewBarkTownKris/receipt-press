@@ -8,6 +8,10 @@ Open the host's Receipt Press URL and choose an image from your device, drop a f
 
 Host the editor on a trusted network. Anyone who can reach it can use its printer. Each browser gets its own editing session. Images can be up to 32 MiB and 64 megapixels. The server removes temporary images after 30 minutes of inactivity or when it shuts down.
 
+### Make a thermal mini-zine
+
+Open **Mini-zine studio** from the web editor, or visit `/zine` on the same host. Choose a page layout, select an image panel and tune its halftone. Each panel has its own source, caption, framing, dither method, darkness, contrast, threshold, inversion and auto levels. Save the editable project to keep working, or export a finished page or strip as a native one-bit PNG. See the [five editable templates, finished examples and TM-T70II print settings](zines/README.md).
+
 ### Run with Docker Compose
 
 From the checkout, set the web host’s LAN IP and the CUPS destination. This example publishes port 8787 on one LAN address. Replace the example values before running it.

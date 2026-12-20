@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "template": "negative-collage",
+      "title": "Reversal bath",
+      "subtitle": "Three scraps from the same wet shift. The brightest marks dried black on the second pull.",
+      "panels": [
+        {
+          "asset": "frame-02",
+          "caption": "Door / spill of light on corrugated steel",
+          "settings": {
+            "mode": "photo",
+            "darkness": -17,
+            "contrast": 122,
+            "threshold": 128,
+            "invert": true,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-03",
+          "caption": "Coil / cable lifted from the platform",
+          "settings": {
+            "mode": "ordered",
+            "darkness": -12,
+            "contrast": 126,
+            "threshold": 128,
+            "invert": true,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-06",
+          "caption": "Wire / insulators against the open sky",
+          "settings": {
+            "mode": "threshold",
+            "darkness": 0,
+            "contrast": 105,
+            "threshold": 136,
+            "invert": false,
+            "auto_levels": true
+          }
+        }
+      ]
+    }
+  ],
+  "assets": {}
+}

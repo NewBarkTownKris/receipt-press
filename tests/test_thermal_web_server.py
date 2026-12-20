@@ -1,8 +1,10 @@
 """Exercise the HTTP application over in-memory connections without printing."""
 
+import base64
 import http.client
 import io
 import json
+import random
 import threading
 import time
 import unittest
@@ -216,6 +218,80 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertEqual(self.client.request("POST", "/api/sample")[0], 401)
         _, new, _ = self.client.request("GET", "/api/session")
         self.assertIsNone(new["source"])
+
+    def test_zine_proofs_can_be_edited_exported_and_printed_beside_an_image(self):
+        single = self.sample_proof()
+        status, catalog, _ = self.client.request("GET", "/api/zine/templates")
+        self.assertEqual(status, 200)
+        templates = catalog["templates"]
+        self.assertEqual(set(templates), {"photographic-essay", "negative-collage", "experimental-typography",
+                                          "contact-sheet", "collectible-receipt"})
+        negative = io.BytesIO()
+        Image.frombytes("L", (128, 128), random.Random(9).randbytes(128 * 128)).save(negative, "PNG")
+        data_url = "data:image/png;base64," + base64.b64encode(negative.getvalue()).decode("ascii")
+        project = {"version": 1, "pages": [templates["photographic-essay"], templates["contact-sheet"]],
+                   "assets": {"upload-001": data_url}}
+        first_panel = project["pages"][0]["panels"][0]
+        first_panel["asset"] = "upload-001"
+        render_url = "/api/zine/render"
+        selected = {"project": project, "page_index": 0}
+        status, first, _ = self.client.request("POST", render_url, selected)
+        self.assertEqual(status, 200, first)
+        _, preview, _ = self.client.request("GET", first["preview_url"])
+        first_panel["settings"]["invert"] = not first_panel["settings"].get("invert", False)
+        status, edited, _ = self.client.request("POST", render_url, selected)
+        self.assertEqual(status, 200, edited)
+        self.assertNotEqual(self.client.request("GET", edited["preview_url"])[1], preview)
+        self.assertEqual(self.client.request("GET", first["download_url"])[0], 409)
+
+        status, whole, _ = self.client.request("POST", render_url, {"project": project, "page_index": None})
+        self.assertEqual(status, 200, whole)
+        self.assertGreater(whole["height"], edited["height"])
+        self.assertEqual(self.client.request("GET", single["original_url"])[0], 200)
+        first_panel["asset"] = "upload-missing"
+        self.assertEqual(self.client.request("POST", render_url, selected)[0], 422)
+        self.assertEqual(self.client.request("POST", "/api/sample")[0], 200)
+        status, preview, _ = self.client.request("GET", whole["preview_url"])
+        self.assertEqual(status, 200)
+        status, download, headers = self.client.request("GET", whole["download_url"])
+        self.assertEqual(status, 200)
+        self.assertEqual(download, preview)
+        self.assertIn('filename="zine.png"', headers["Content-Disposition"])
+        with Image.open(io.BytesIO(download)) as decoded:
+            self.assertEqual((decoded.mode, decoded.size), ("1", (512, whole["height"])))
+            self.assertAlmostEqual(decoded.info["dpi"][0], 180, delta=0.02)
+            expected = decoded.tobytes()
+
+        other = Client(self.server)
+        other.open()
+        self.assertEqual(other.request("GET", whole["preview_url"])[0], 409)
+        submitted = []
+
+        def spool(bitmap):
+            submitted.append(bitmap.tobytes())
+            return "mock-zine-1"
+
+        message = {"proof_id": whole["proof_id"], "request_id": "zine-print-1"}
+        with patch.object(web, "print_receipt", side_effect=spool):
+            self.assertEqual(other.request("POST", "/api/print", message)[0], 409)
+            self.assertEqual(self.client.request("POST", "/api/print", message | {"proof_id": edited["proof_id"]})[0], 409)
+            for _ in range(2):
+                status, response, _ = self.client.request("POST", "/api/print", message)
+                self.assertEqual((status, response), (200, {"job_id": "mock-zine-1"}))
+        self.assertEqual(submitted, [expected])
+
+    def test_zine_render_requires_an_editing_session_and_bounded_valid_project(self):
+        status, page, headers = self.client.request("GET", "/zine")
+        self.assertEqual((status, headers.get_content_type()), (200, "text/html"))
+        self.assertIn(b"/zine.js", page)
+        url = "/api/zine/render"
+        self.assertEqual(self.client.request("POST", url, {})[0], 401)
+        self.client.open()
+        self.assertEqual(self.client.request("POST", url, {}, **{"X-Receipt-CSRF": "wrong"})[0], 403)
+        self.assertEqual(self.client.request("POST", url, {}, **{"Content-Length": str(web.ZINE_JSON_LIMIT + 1)})[0], 413)
+        self.assertEqual(self.client.request("POST", url, {"project": []})[0], 400)
+        for index in (-1, False, "0", 0.5):
+            self.assertEqual(self.client.request("POST", url, {"project": {}, "page_index": index})[0], 400)
 
 
 if __name__ == "__main__":

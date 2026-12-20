@@ -29,7 +29,8 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/receipt-browser"
           "$RUNNER_TEMP/receipt-browser/bin/pip" install Pillow playwright
-          "$RUNNER_TEMP/receipt-browser/bin/python" -m unittest discover -s tests -p test_web_browser.py -v
+          "$RUNNER_TEMP/receipt-browser/bin/python" -m unittest discover -s tests -p test_thermal_zine.py -v
+          "$RUNNER_TEMP/receipt-browser/bin/python" -m unittest discover -s tests -p '*browser.py' -v
       - if: failure()
         run: docker compose logs --no-color
       - if: always()

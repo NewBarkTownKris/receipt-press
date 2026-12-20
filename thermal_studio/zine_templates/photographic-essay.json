@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "template": "photographic-essay",
+      "title": "After the last train",
+      "subtitle": "Rain held the light long after the lamps went out. I followed the shining rail until it split in two.",
+      "panels": [
+        {
+          "asset": "frame-01",
+          "caption": "The switch, facing east. Water gathers on the idle tongue.",
+          "settings": {
+            "mode": "photo",
+            "darkness": -6,
+            "contrast": 112,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        },
+        {
+          "asset": "frame-02",
+          "caption": "One door still open at the far end of the shed.",
+          "settings": {
+            "mode": "ordered",
+            "darkness": -8,
+            "contrast": 110,
+            "threshold": 128,
+            "invert": false,
+            "auto_levels": true
+          }
+        }
+      ]
+    }
+  ],
+  "assets": {}
+}
