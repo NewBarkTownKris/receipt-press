@@ -16,7 +16,7 @@ A five-page thermal mini-zine from a fictional freight-depot archive. Six origin
 
 ## Edit an issue
 
-1. In Receipt Press, open the zine studio at `/zine`. Start with a template or open a saved project. Each page has a layout, a title, a subtitle and individually captioned image slots.
+1. In Receipt Press, open the zine studio at `/zine`. Start with a template or open a saved project. Under **Page text**, open **Headers, footers & labels** to change the wording printed on this page. You can replace the archive name, clear a footer, or rename a contact-sheet frame. Reset an individual label to restore its template wording. Include `{folio}` to print the current page number and page count, or `{serial}` on a collectible receipt to print its generated accession code.
 2. Select a slot and choose a bundled frame or upload a photo. Under **Image framing**, rotate the image or move the crop across its width or height to bring the subject into the frame. Receipt Press crops the continuous-tone image before halftoning it at the panel’s exact dot size.
 3. Under **Halftone**, start with **Floyd–Steinberg** for the wet rails and shadows, **Ordered · 4 × 4 Bayer** for the cables or metal siding, or **Black & white threshold** for a stark silhouette. Invert individual panels for a negative. Watch a single panel as you adjust darkness or contrast.
 4. Add or rearrange pages to build an issue of up to 12 pages. Save the project JSON to keep the text, page order, panel settings and embedded copies of your uploads. Bundled plates are referenced by ID. Reopen the JSON to make another edition.
@@ -32,6 +32,8 @@ python -m thermal_studio.zine zines/night-shift.zine.json --page 2 -o negative.p
 ```
 
 The CLI and WebUI use the same layout and panel renderer. For a reusable starting point, copy any template JSON above. Edit the text fields or each panel's `settings`. The three `mode` values are `photo`, `ordered` and `threshold`. To adjust a panel’s crop, add a `framing` object alongside its `settings`, such as `{"x": 50, "y": 0, "rotation": 90}` for a clockwise quarter-turn and a top-centered crop. Coordinates are whole percentages of the available crop travel. The default is centered at zero rotation.
+
+For custom printed labels, add a `labels` object to the page. For example, `"labels": {"header_left": "RIVER STREET PRESS", "footer_left": "", "footer_right": "Issue 7 · {folio}"}` customizes a photographic essay. Omit a key to use the template default. Save a project from the editor to see the names of the fields you customized. On a collectible receipt, the punch marks encode the eight hexadecimal digits printed on the stub. They disappear if you clear the stub code or replace it with ordinary text.
 
 ## Print on an Epson TM-T70II
 

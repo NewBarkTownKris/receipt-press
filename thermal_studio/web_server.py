@@ -25,7 +25,7 @@ from PIL import Image
 from .imaging import DPI, HEAD_DOTS, Settings, load_image, original_on_paper, render
 from .printer import load_destination, prepare_receipt, print_receipt
 from .tone_strip import tone_strip
-from .zine import load_templates, render_project
+from .zine import LABEL_FIELDS, load_templates, render_project
 from .zine_sources import asset_loader
 
 
@@ -412,7 +412,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.json({"status": "ok"})
                 return
             if path == "/api/zine/templates":
-                self.json({"templates": load_templates()})
+                self.json({"templates": load_templates(), "label_fields": LABEL_FIELDS})
                 return
             pages = {"/": "index.html", "/zine": "zine.html", "/zine/": "zine.html"}
             if path in pages or re.fullmatch(r"/[a-zA-Z0-9_-]+\.(?:js|css|svg|png|ico|woff2)", path):

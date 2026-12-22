@@ -13,9 +13,10 @@ const frames = {
 const toneDefaults = {mode: "photo", darkness: 0, contrast: 100, threshold: 128, invert: false, auto_levels: true};
 const centered = {x: 50, y: 50, rotation: 0};
 const ranges = {darkness: [-100, 100], contrast: [50, 200], threshold: [0, 255]};
+const invalidLabelCharacters = /[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]/gu;
 const MiB = 1024 * 1024;
 const MAX_PAGES = 12;
-let catalog, session, project, undo;
+let catalog, labelFields, session, project, undo;
 let pageIndex = 0, panelIndex = 0;
 let version = 0, timer, rendering = false, proof, printIntent, printed = false;
 let busy = false, dirty = false, failedUpload = null;
@@ -86,11 +87,62 @@ function showValues() {
   }
   el("threshold-control").hidden = el("mode").value !== "threshold";
 }
+function showLabels() {
+  const current = page();
+  const fields = labelFields[current.template];
+  const help = "Clear a field to hide it. {folio} prints the page number and page count.";
+  el("label-help").textContent = current.template === "collectible-receipt"
+    ? help + " {serial} prints the receipt’s generated ID." : help;
+  const rows = Object.entries(fields).map(([key, field]) => {
+    const row = document.createElement("div");
+    row.className = "page-label";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.id = "label-" + key;
+    input.maxLength = field.max_length;
+    input.value = current.labels?.[key] ?? field.default;
+    input.autocomplete = "off";
+    input.placeholder = "Hidden on this page";
+    const label = document.createElement("label");
+    label.htmlFor = input.id;
+    label.textContent = field.label;
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.id = "reset-label-" + key;
+    reset.className = "text-action";
+    reset.textContent = "Reset";
+    reset.setAttribute("aria-label", "Reset " + field.label);
+    reset.disabled = !Object.hasOwn(current.labels ?? {}, key);
+
+    input.oninput = () => {
+      const line = input.value.replace(invalidLabelCharacters, " ");
+      if (line !== input.value) input.value = line;
+      if (input.value === field.default) {
+        delete current.labels?.[key];
+        if (current.labels && !Object.keys(current.labels).length) delete current.labels;
+      } else {
+        current.labels ??= {};
+        current.labels[key] = input.value;
+      }
+      reset.disabled = !Object.hasOwn(current.labels ?? {}, key);
+      edited();
+    };
+    reset.onclick = () => {
+      input.value = field.default;
+      input.oninput();
+      input.focus();
+    };
+    row.append(label, reset, input);
+    return row;
+  });
+  el("label-fields").replaceChildren(...rows);
+}
 function showPage() {
   pageChoices();
   el("template").value = page().template;
   el("title").value = page().title;
   el("subtitle").value = page().subtitle;
+  showLabels();
   panelChoices();
   showPanel();
   updateActions();
@@ -325,7 +377,18 @@ function validateProject(candidate) {
   const pages = candidate.pages.map(p => {
     if (!p || !Object.hasOwn(catalog,p.template) || !Array.isArray(p.panels) ||
         p.panels.length !== catalog[p.template].panels.length) fail("Invalid template or panel count.");
-    return {template:p.template, title:readText(p.title,64), subtitle:readText(p.subtitle,160), panels:p.panels.map(readPanel)};
+    const item = {template:p.template, title:readText(p.title,64), subtitle:readText(p.subtitle,160), panels:p.panels.map(readPanel)};
+    if (p.labels !== undefined) {
+      if (!p.labels || Array.isArray(p.labels) || typeof p.labels !== "object") fail("Invalid page labels.");
+      const fields = labelFields[p.template];
+      for (const [key, value] of Object.entries(p.labels)) {
+        if (!Object.hasOwn(fields, key)) fail("Unknown label for this template.");
+        readText(value, fields[key].max_length);
+        if (value.search(invalidLabelCharacters) !== -1) fail("Page labels must be single-line text.");
+      }
+      item.labels = p.labels;
+    }
+    return item;
   });
   return {version: 1, pages, assets: candidate.assets};
 }
@@ -510,6 +573,7 @@ async function start() {
     await getSession();
     const data = await (await responseOf(await fetch("/api/zine/templates", {cache:"no-store"}))).json();
     catalog = data.templates;
+    labelFields = data.label_fields;
     project = {version:1, pages:[clone(catalog["photographic-essay"])], assets:{}};
     if (matchMedia("(max-width: 720px)").matches) el("zoom").value = "width";
     setChoices(el("template"), Object.entries(templates), page().template);

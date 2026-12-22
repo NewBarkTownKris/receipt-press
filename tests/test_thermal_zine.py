@@ -11,13 +11,73 @@ from PIL import Image, ImageChops, ImageOps
 
 from thermal_studio.imaging import DPI, HEAD_DOTS, Settings, load_image, render
 from thermal_studio.printer import prepare_receipt
-from thermal_studio.zine import PAGE_HEIGHT, PANEL_BOXES, load_templates, render_project
+from thermal_studio.zine import LABEL_FIELDS, PAGE_HEIGHT, PANEL_BOXES, load_templates, render_project
 from thermal_studio.zine_sources import asset_loader
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class ZineTests(unittest.TestCase):
+    def test_every_template_label_can_be_replaced_hidden_and_restored(self):
+        common = {"header_left", "header_right", "footer_left"}
+        expected = {
+            "photographic-essay": {"caption_prefix", "entry_heading", "footer_right"},
+            "negative-collage": {"footer_right", *(f"badge_{n}" for n in range(1, 4)),
+                               *(f"caption_prefix_{n}" for n in range(1, 4))},
+            "experimental-typography": {"panel_heading", "footer_right"},
+            "contact-sheet": {"footer_right", *(f"frame_{n}" for n in range(1, 7))},
+            "collectible-receipt": {"accession_line", "stub_heading", "stub_folio", "stub_code"},
+        }
+        for kind, page in load_templates().items():
+            fields = LABEL_FIELDS[kind]
+            self.assertEqual(set(fields), common | expected[kind])
+            page.pop("labels", None)  # Version 1 projects originally carried no label settings.
+            project = {"version": 1, "pages": [page], "assets": {}}
+            resolve = asset_loader(project)
+            original = render_project(project, resolve).tobytes()
+            page["labels"] = {key: field["default"] for key, field in fields.items()}
+            self.assertEqual(render_project(project, resolve).tobytes(), original, kind)
+            for key in fields:
+                with self.subTest(template=kind, label=key):
+                    page["labels"] = {key: ""}
+                    hidden = render_project(project, resolve).tobytes()
+                    self.assertNotEqual(hidden, original)
+                    page["labels"][key] = "X"
+                    changed = render_project(project, resolve).tobytes()
+                    self.assertNotEqual(changed, original)
+                    self.assertNotEqual(changed, hidden)
+            page["labels"].clear()
+            self.assertEqual(render_project(project, resolve).tobytes(), original, kind)
+
+    def test_custom_folio_follows_page_order_and_receipt_identifiers_stay_in_sync(self):
+        pages = load_templates()
+        receipt = pages["collectible-receipt"]
+        project = {"version": 1, "pages": [pages["photographic-essay"], receipt], "assets": {}}
+        resolve = asset_loader(project)
+        original = render_project(project, resolve, 1)
+        receipt["labels"] = {"header_left": "Back room", "stub_folio": "SHEET {folio}"}
+        final = render_project(project, resolve, 1)
+        for region in ((50, 114, 462, 130), (24, 627, 487, 677)):
+            self.assertEqual(original.crop(region).tobytes(), final.crop(region).tobytes())
+        receipt["labels"]["stub_folio"] = "SHEET 02 / 02"
+        self.assertEqual(render_project(project, resolve, 1).tobytes(), final.tobytes())
+        project["pages"].reverse()
+        receipt["labels"]["stub_folio"] = "SHEET {folio}"
+        first = render_project(project, resolve, 0)
+        receipt["labels"]["stub_folio"] = "SHEET 01 / 02"
+        self.assertEqual(render_project(project, resolve, 0).tobytes(), first.tobytes())
+        self.assertNotEqual(first.tobytes(), final.tobytes())
+        # Every printed column encodes the corresponding hexadecimal digit, high bit first.
+        receipt["labels"]["stub_code"] = "12ABCDEF"
+        custom = render_project(project, resolve, 0)
+        for col, digit in enumerate("12ABCDEF"):
+            for row in range(4):
+                bit = custom.getpixel((366 + 16 * col, 630 + 10 * row))
+                self.assertEqual(bool(bit), not bool(int(digit, 16) & (8 >> row)))
+        receipt["labels"]["stub_code"] = "Claim ticket"
+        plain = render_project(project, resolve, 0)
+        self.assertEqual(plain.crop((360, 626, 485, 668)).getextrema(), (255, 255))
+
     def test_panel_settings_use_native_dots_and_only_change_their_own_frame(self):
         page = load_templates()["contact-sheet"]
         project = {"version": 1, "assets": {}, "pages": [page]}

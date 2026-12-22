@@ -60,6 +60,15 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   font-size: .83rem; font-weight: 520; text-decoration: underline; text-underline-offset: 3px;
 }
 .text-action { justify-self: start; color: var(--accent); }
+#page-labels { margin-top: 4px; }
+#page-labels summary { cursor: pointer; font-weight: 600; padding-block: 7px; }
+#label-help { margin: 3px 0 10px; font-size: .86rem; color: var(--muted); }
+#label-fields { display: grid; gap: 8px; }
+.page-label { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 0 6px; }
+.page-label label { font-weight: 580; font-size: .89rem; }
+.page-label .text-action { justify-self: end; }
+.page-label .text-action:disabled { visibility: hidden; }
+.page-label input { grid-column: 1 / -1; }
 .source-row { gap: 6px; }
 .source-row select { flex: 1; width: 0; }
 .framing summary { width: fit-content; padding-block: 7px; cursor: pointer; color: var(--muted); font-size: .88rem; }
@@ -98,7 +107,7 @@ footer { border-top: 1px solid var(--line); padding-bottom: max(12px,env(safe-ar
   .group-title { margin-bottom: 3px; }
   button, select, textarea, input[type=text] { min-height: 44px; font-size: 16px; }
   .sequence button, .text-action, .checks label, input[type=range] { min-height: 40px; }
-  .framing summary { padding-block: 12px; }
+  .framing summary, #page-labels summary { padding-block: 12px; }
   footer { display: grid; justify-content: stretch; gap: 4px; padding: 5px 10px max(7px, env(safe-area-inset-bottom)); }
   .actions { display: grid; grid-template-columns: 1fr 1fr; }
   #status { font-size: .81rem; }

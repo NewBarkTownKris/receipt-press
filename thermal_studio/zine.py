@@ -30,6 +30,56 @@ SETTING_LIMITS = {"darkness": (-100, 100), "contrast": (50, 200), "threshold": (
 MODE_NAMES = ("photo", "ordered", "threshold")
 
 
+def _field(label, default, max_length):
+    return {"label": label, "default": default, "max_length": max_length}
+
+
+def _headers(left, right):
+    return {"header_left": _field("Left header", left, 48),
+            "header_right": _field("Right header", right, 24)}
+
+
+def _footers(left):
+    return {"footer_left": _field("Left footer", left, 56),
+            "footer_right": _field("Right footer", "{folio}", 24)}
+
+
+# The same catalog supplies printed defaults, import limits and the web form.
+# Projects only need to store the labels that the author has overridden.
+LABEL_FIELDS = {
+    "photographic-essay": {
+        **_headers("MUNICIPAL FREIGHT ARCHIVE", "FIELD NOTES"),
+        "caption_prefix": _field("First caption prefix", "A.", 4),
+        "entry_heading": _field("Field entry heading", "B.   FIELD ENTRY", 40),
+        **_footers("FIELD NOTEBOOK   /   PHOTO ESSAY"),
+    },
+    "negative-collage": {
+        **_headers("DARKROOM  /  TEST PRINT", "{folio}"),
+        **{f"badge_{i}": _field(f"Scrap {i} badge", f"{i:02d}", 4) for i in range(1, 4)},
+        **{f"caption_prefix_{i}": _field(f"Caption {i} prefix", f"{i:02d}/", 6) for i in range(1, 4)},
+        **_footers("REASSEMBLED NEGATIVES"),
+    },
+    "experimental-typography": {
+        **_headers("TRANSMISSION STUDY", "{folio}"),
+        "panel_heading": _field("First image heading", "A   /   TRANSMIT", 56),
+        **_footers("B   /   RETURN CHANNEL"),
+    },
+    "contact-sheet": {
+        **_headers("NEGATIVE FILE", "CONTACT PROOF"),
+        **{f"frame_{i}": _field(f"Frame {i} tag", f"{i:02d}", 4) for i in range(1, 7)},
+        **_footers("SILVER FILE    /    EXPOSURES 1–6"),
+    },
+    "collectible-receipt": {
+        **_headers("MUNICIPAL STORES", "OBJECT RECEIPT"),
+        "accession_line": _field("Accession line", "ACCESSION {serial}", 56),
+        "stub_heading": _field("Claim stub heading", "CLAIM CHECK", 40),
+        "stub_folio": _field("Right stub label", "{folio}", 24),
+        "stub_code": _field("Claim stub code", "{serial}", 24),
+        "footer_left": _field("Footer", "KEEP WITH OBJECT", 56),
+    },
+}
+
+
 def load_templates():
     """Return fresh editable pages, in publication order."""
     return {
@@ -52,6 +102,14 @@ def validate_page(page):
         raise ValueError("Choose a zine template.")
     _text_field(page, "title", 64)
     _text_field(page, "subtitle", 160)
+    labels = page.get("labels", {})
+    if not isinstance(labels, dict) or labels.keys() - LABEL_FIELDS[kind].keys():
+        raise ValueError("Choose labels supported by this page template.")
+    for key, value in labels.items():
+        limit = LABEL_FIELDS[kind][key]["max_length"]
+        if (not isinstance(value, str) or len(value) > limit or
+                re.search(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]", value)):
+            raise ValueError(f"Enter up to {limit} characters on one line for {key}.")
     panels = page.get("panels")
     if not isinstance(panels, list) or len(panels) != len(PANEL_BOXES[kind]):
         raise ValueError(f"This template has {len(PANEL_BOXES[kind])} image panels.")
@@ -141,9 +199,35 @@ class _Page:
         self.data = data
         self.load_asset = load_asset
         self.folio = f"{number:02d} / {count:02d}"
+        self.serial = None
 
-    def label(self, x, y, text, *, size=14, color=0, right=False):
-        self.ink.text((x, y), text, font=_font("SansMono", size), anchor="rt" if right else "lt", fill=color)
+    def label_value(self, key):
+        default = LABEL_FIELDS[self.data["template"]][key]["default"]
+        value = self.data.get("labels", {}).get(key, default).replace("{folio}", self.folio)
+        return value.replace("{serial}", self.serial) if self.serial is not None else value
+
+    def label(self, key, box, *, size=14, face="SansMono", color=0, right=False):
+        """Fit single-line type to its own slot, preserving alignment and native pixels."""
+        text = self.label_value(key)
+        if not text.strip():
+            return
+        left, top, end_x, end_y = box
+        width, height = end_x - left, end_y - top
+        anchor = "rt" if right else "lt"
+        for pixels in range(size, 5, -1):
+            font = _font(face, pixels)
+            x0, y0, x1, y1 = font.getbbox(text, mode="1", anchor=anchor)
+            if x1 - x0 <= width and y1 - y0 <= height:
+                break
+        if x1 <= x0 or y1 <= y0:
+            return
+        mask = Image.new("1", (x1 - x0, y1 - y0))
+        ImageDraw.Draw(mask).text((-x0, -y0), text, font=font, anchor=anchor, fill=255)
+        # Stacked combining marks can exceed the height even at the minimum size.
+        mask.thumbnail((width, height), Image.Resampling.NEAREST)
+        x = min(max(left, (end_x if right else left) + x0), end_x - mask.width)
+        y = min(max(top, top + y0), end_y - mask.height)
+        self.image.paste(color, (x, y, x + mask.width, y + mask.height), mask)
 
     def text(self, box, text, face="SansMono", size=17, color=0):
         """Fit editable text before rasterization; ordinary copy stays at the design size."""
@@ -184,31 +268,31 @@ class _Page:
     def rule(self, y, *, left=20, right=492, width=1):
         self.ink.line((left, y, right - 1, y), fill=0, width=width)
 
-    def folio_line(self, slug):
+    def folio_line(self):
         self.rule(682, width=2)
-        self.label(20, 691, slug, size=13)
-        self.label(492, 691, self.folio, size=13, right=True)
+        self.label("footer_left", (20, 691, 352, 716), size=13)
+        self.label("footer_right", (358, 691, 492, 716), size=13, right=True)
 
 
 def _essay(p):
-    p.label(20, 15, "MUNICIPAL FREIGHT ARCHIVE")
-    p.label(492, 15, "FIELD NOTES", right=True)
+    p.label("header_left", (20, 15, 314, 36))
+    p.label("header_right", (320, 15, 492, 36), right=True)
     p.rule(38, width=3)
     p.text((18, 49, 494, 109), p.data["title"], "Serif-Bold", 49)
     p.panel(0)
-    p.label(20, 427, "A.", size=16)
+    p.label("caption_prefix", (20, 427, 49, 465), size=16)
     p.caption(0, (52, 427, 492, 465), size=16)
     p.rule(468)
     p.panel(1)
     p.caption(1, (20, 638, 242, 676), size=14)
-    p.label(260, 483, "B.   FIELD ENTRY", size=13)
+    p.label("entry_heading", (260, 483, 492, 508), size=13)
     p.text((259, 511, 491, 674), p.data["subtitle"], "Serif", 21)
-    p.folio_line("FIELD NOTEBOOK   /   PHOTO ESSAY")
+    p.folio_line()
 
 
 def _negative(p):
-    p.label(20, 16, "DARKROOM  /  TEST PRINT")
-    p.label(492, 16, p.folio, right=True)
+    p.label("header_left", (20, 16, 314, 37))
+    p.label("header_right", (320, 16, 492, 37), right=True)
     p.rule(39)
     p.text((17, 49, 493, 110), p.data["title"].upper(), "Sans-Bold", 54)
     p.text((20, 113, 492, 155), p.data["subtitle"], size=15)
@@ -218,50 +302,52 @@ def _negative(p):
         p.ink.polygon([(x - 5, y - 4), (end_x + 4, y - 4), (end_x + 6, end_y + 5),
                        *reversed(teeth)], fill=255, outline=0)
         p.panel(i)
-        p.ink.rectangle((x + 6, y + 6, x + 32, y + 24), fill=0)
-        p.label(x + 10, y + 8, f"{i + 1:02d}", color=255, size=14)
+        badge = f"badge_{i + 1}"
+        if p.label_value(badge).strip():
+            p.ink.rectangle((x + 6, y + 6, x + 32, y + 24), fill=0)
+            p.label(badge, (x + 10, y + 8, x + 32, y + 24), color=255)
     for i in range(3):
         y = 537 + i * 47
         p.rule(y)
-        p.label(20, y + 9, f"0{i + 1}/", size=14)
+        p.label(f"caption_prefix_{i + 1}", (20, y + 9, 61, y + 45))
         p.caption(i, (65, y + 8, 492, y + 45), size=16)
-    p.folio_line("REASSEMBLED NEGATIVES")
+    p.folio_line()
 
 
 def _typography(p):
-    p.label(18, 15, "TRANSMISSION STUDY")
-    p.label(494, 15, p.folio, right=True)
+    p.label("header_left", (18, 15, 314, 38))
+    p.label("header_right", (320, 15, 494, 38), right=True)
     p.ink.rectangle((18, 40, 493, 281), fill=0)
     # Two offset slices make a repeatable photocopier slip in the headline.
     p.text((30, 54, 478, 278), p.data["title"].upper(), "Sans-Bold", 108, color=255)
     for top, height, shift in ((115, 7, 4), (177, 11, -4)):
         band = p.image.crop((27, top, 483, top + height))
         p.image.paste(band, (27 + shift, top))
-    p.label(19, 289, "A   /   TRANSMIT", size=13)
+    p.label("panel_heading", (19, 289, 494, 309), size=13)
     p.panel(0)
     p.caption(0, (18, 404, 494, 444), size=16)
     p.rule(445, left=18, right=494, width=2)
     p.text((18, 460, 298, 661), p.data["subtitle"], "Serif", 32)
     p.panel(1)
     p.caption(1, (315, 629, 494, 679), size=15)
-    p.folio_line("B   /   RETURN CHANNEL")
+    p.folio_line()
 
 
 def _contact(p):
-    p.label(20, 15, "NEGATIVE FILE")
-    p.label(492, 15, "CONTACT PROOF", right=True)
+    p.label("header_left", (20, 15, 314, 36))
+    p.label("header_right", (320, 15, 492, 36), right=True)
     p.rule(38, width=2)
     p.text((19, 49, 493, 99), p.data["title"], "Serif-Bold", 43)
     p.text((20, 105, 492, 150), p.data["subtitle"], size=15)
     p.ink.rectangle((10, 156, 501, 670), fill=0)
     for i, (x, y, end_x, end_y) in enumerate(PANEL_BOXES["contact-sheet"]):
         p.panel(i)
-        p.label(x, end_y + 8, f"{i + 1:02d}", color=255, size=14)
+        p.label(f"frame_{i + 1}", (x, end_y + 8, x + 23, y + 158), color=255)
         p.caption(i, (x + 26, end_y + 7, end_x, y + 158), color=255, size=15)
     for y in range(166, 663, 22):
         for x in (14, 491):
             p.ink.rectangle((x, y, x + 5, y + 8), fill=255)
-    p.folio_line("SILVER FILE    /    EXPOSURES 1–6")
+    p.folio_line()
 
 
 def _receipt(p):
@@ -273,13 +359,15 @@ def _receipt(p):
     adjusted = {name: value for name, value in framing.items() if value != defaults[name]}
     if adjusted:
         panel["framing"] = adjusted
-    record = json.dumps(dict(p.data, panels=[panel]), ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode()
-    serial = f"{zlib.crc32(record):08X}"
-    p.label(24, 14, "MUNICIPAL STORES")
-    p.label(488, 14, "OBJECT RECEIPT", right=True)
+    identity = dict(p.data, panels=[panel])
+    identity.pop("labels", None)
+    record = json.dumps(identity, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode()
+    p.serial = f"{zlib.crc32(record):08X}"
+    p.label("header_left", (24, 14, 314, 35))
+    p.label("header_right", (320, 14, 488, 35), right=True)
     p.rule(37, left=24, right=488, width=4)
     p.text((23, 50, 488, 111), p.data["title"], "Serif-Bold", 48)
-    p.label(50, 115, "ACCESSION " + serial, size=13)
+    p.label("accession_line", (50, 115, 462, 130), size=13)
     p.ink.rectangle((45, 130, 466, 424), outline=0, width=2)
     p.panel(0)
     p.caption(0, (49, 436, 462, 473), face="Sans-Bold", size=23)
@@ -287,16 +375,18 @@ def _receipt(p):
     p.text((49, 493, 462, 570), p.data["subtitle"], "SansMono", 17)
     for x in range(8, 503, 12):
         p.ink.line((x, 585, x + 6, 585), fill=0)
-    p.label(25, 602, "CLAIM CHECK", size=16)
-    p.label(487, 602, p.folio, right=True)
-    p.text((24, 630, 305, 677), serial, "SansMono-Bold", 38)
-    # Punch marks encode the same eight hexadecimal digits, four bits per column.
-    for column, digit in enumerate(serial):
-        for row in range(4):
-            x, y = 362 + 16 * column, 627 + 10 * row
-            p.ink.rectangle((x, y, x + 9, y + 6), outline=0, fill=0 if int(digit, 16) & (8 >> row) else 255)
+    p.label("stub_heading", (25, 602, 314, 627), size=16)
+    p.label("stub_folio", (320, 602, 487, 627), right=True)
+    code = p.label_value("stub_code")
+    p.label("stub_code", (25, 630, 305, 677), face="SansMono-Bold", size=38)
+    # Punch marks encode the displayed eight-digit hex code, four bits per column.
+    if re.fullmatch(r"[0-9A-Fa-f]{8}", code):
+        for column, digit in enumerate(code):
+            for row in range(4):
+                x, y = 362 + 16 * column, 627 + 10 * row
+                p.ink.rectangle((x, y, x + 9, y + 6), outline=0, fill=0 if int(digit, 16) & (8 >> row) else 255)
     p.rule(681, left=24, right=488, width=3)
-    p.label(25, 691, "KEEP WITH OBJECT", size=13)
+    p.label("footer_left", (25, 691, 487, 716), size=13)
 
 
 _LAYOUTS = {

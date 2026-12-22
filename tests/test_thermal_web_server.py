@@ -224,6 +224,10 @@ class WebWorkflowTests(unittest.TestCase):
         status, catalog, _ = self.client.request("GET", "/api/zine/templates")
         self.assertEqual(status, 200)
         templates = catalog["templates"]
+        self.assertEqual(set(catalog["label_fields"]), set(templates))
+        footer = catalog["label_fields"]["photographic-essay"]["footer_left"]
+        self.assertTrue(footer["label"])
+        self.assertGreaterEqual(footer["max_length"], len(footer["default"]))
         self.assertEqual(set(templates), {"photographic-essay", "negative-collage", "experimental-typography",
                                           "contact-sheet", "collectible-receipt"})
         negative = io.BytesIO()
@@ -238,6 +242,12 @@ class WebWorkflowTests(unittest.TestCase):
         status, first, _ = self.client.request("POST", render_url, selected)
         self.assertEqual(status, 200, first)
         _, preview, _ = self.client.request("GET", first["preview_url"])
+        for bad_labels in (None, [], {"missing_label": "X"}, {"footer_left": False},
+                           {"footer_left": "X" * (footer["max_length"] + 1)}, {"footer_left": "A\x00B"}):
+            project["pages"][0]["labels"] = bad_labels
+            with self.subTest(labels=bad_labels):
+                self.assertEqual(self.client.request("POST", render_url, selected)[0], 422)
+        project["pages"][0]["labels"] = {"footer_left": "Edition no. 2"}
         first_panel["settings"]["invert"] = not first_panel["settings"].get("invert", False)
         status, edited, _ = self.client.request("POST", render_url, selected)
         self.assertEqual(status, 200, edited)
