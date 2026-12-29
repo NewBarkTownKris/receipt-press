@@ -3,12 +3,12 @@
   "pages": [
     {
       "template": "contact-sheet",
-      "title": "Night shift / roll 07",
-      "subtitle": "Last walk of the municipal freight yard. Six frames, in exposure order.",
+      "title": "Yard work / six views",
+      "subtitle": "Illinois Central, Chicago. Jack Delano photographed these tracks, rooms and crews in November 1942.",
       "panels": [
         {
           "asset": "frame-01",
-          "caption": "Switch points",
+          "caption": "Steam on the approach",
           "settings": {
             "mode": "photo",
             "darkness": -4,
@@ -20,7 +20,7 @@
         },
         {
           "asset": "frame-02",
-          "caption": "Shed door",
+          "caption": "Tower window",
           "settings": {
             "mode": "photo",
             "darkness": -5,
@@ -28,11 +28,14 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 60
           }
         },
         {
           "asset": "frame-03",
-          "caption": "Coiled cable",
+          "caption": "Yard office",
           "settings": {
             "mode": "ordered",
             "darkness": -9,
@@ -40,11 +43,14 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 43
           }
         },
         {
           "asset": "frame-04",
-          "caption": "Stair rail",
+          "caption": "Locomotive repair",
           "settings": {
             "mode": "photo",
             "darkness": -8,
@@ -52,11 +58,14 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 60
           }
         },
         {
           "asset": "frame-05",
-          "caption": "Pressure dial",
+          "caption": "Driving wheel",
           "settings": {
             "mode": "ordered",
             "darkness": -4,
@@ -64,11 +73,14 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 65
           }
         },
         {
           "asset": "frame-06",
-          "caption": "Pole hardware",
+          "caption": "Retarder operator",
           "settings": {
             "mode": "photo",
             "darkness": -8,
@@ -76,9 +88,15 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 38
           }
         }
-      ]
+      ],
+      "labels": {
+        "footer_left": "JACK DELANO   /   NOVEMBER 1942"
+      }
     }
   ],
   "assets": {}

@@ -3,22 +3,30 @@
   "pages": [
     {
       "template": "collectible-receipt",
-      "title": "Pressure register",
-      "subtitle": "Salvaged from the east pump room. Needle at rest. Glass intact.",
+      "title": "Driving wheel",
+      "subtitle": "The rim nearly fills the frame. A roundhouse worker rests his arms on the edge of the pit below.",
       "panels": [
         {
           "asset": "frame-05",
-          "caption": "Dial face, enamel and glass",
+          "caption": "Roundhouse, Illinois Central yard",
           "settings": {
             "mode": "photo",
-            "darkness": -12,
-            "contrast": 122,
+            "darkness": 5,
+            "contrast": 101,
             "threshold": 128,
             "invert": false,
-            "auto_levels": true
+            "auto_levels": false
+          },
+          "framing": {
+            "y": 65
           }
         }
-      ]
+      ],
+      "labels": {
+        "header_left": "NIGHT SHIFT PRESS",
+        "header_right": "YARD WORK / PLATE 05",
+        "footer_left": "CHICAGO   /   NOVEMBER 1942"
+      }
     }
   ],
   "assets": {}

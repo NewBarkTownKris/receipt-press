@@ -35,7 +35,6 @@ SESSION_TTL = 30 * 60
 MAX_SESSIONS = 12
 MAX_PRINT_ATTEMPTS = 256
 ASSETS = Path(__file__).with_name("web")
-COOKIE = "receipt_press_session"
 
 
 class RequestError(Exception):
@@ -305,6 +304,11 @@ def checked_host(value):
 class Handler(BaseHTTPRequestHandler):
     server_version = "ReceiptPress"
 
+    @property
+    def session_cookie(self):
+        # Cookies are shared across ports on a hostname. Both apps can run side by side.
+        return "thermal_zine_session" if self.server.standalone_zine else "receipt_press_session"
+
     def setup(self):
         self.request.settimeout(20)
         super().setup()
@@ -324,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps(data, ensure_ascii=True).encode()
         self.headers_for(status, "application/json; charset=utf-8", len(body))
         if cookie:
-            self.send_header("Set-Cookie", f"{COOKIE}={cookie}; Path=/; HttpOnly; SameSite=Strict")
+            self.send_header("Set-Cookie", f"{self.session_cookie}={cookie}; Path=/; HttpOnly; SameSite=Strict")
         self.end_headers()
         self.wfile.write(body)
 
@@ -405,8 +409,10 @@ class Handler(BaseHTTPRequestHandler):
     def route(self):
         hosts = self.headers.get_all("Host") or []
         if len(hosts) != 1 or checked_host(hosts[0]) not in self.server.allowed_hosts:
-            raise RequestError(403, "This hostname is not configured for Receipt Press.")
+            raise RequestError(403, "This hostname is not configured for this editor.")
         path = urlsplit(self.path).path
+        if self.server.standalone_zine and path in {"/api/image", "/api/render", "/api/sample", "/studio.css", "/studio.js"}:
+            raise RequestError(404, "Unknown zine editor resource.")
         if self.command == "GET":
             if path == "/healthz":
                 self.json({"status": "ok"})
@@ -414,7 +420,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/zine/templates":
                 self.json({"templates": load_templates(), "label_fields": LABEL_FIELDS})
                 return
-            pages = {"/": "index.html", "/zine": "zine.html", "/zine/": "zine.html"}
+            home = "zine.html" if self.server.standalone_zine else "index.html"
+            pages = {"/": home, "/zine": "zine.html", "/zine/": "zine.html"}
             if path in pages or re.fullmatch(r"/[a-zA-Z0-9_-]+\.(?:js|css|svg|png|ico|woff2)", path):
                 asset = ASSETS / pages.get(path, path[1:])
                 if not asset.is_file():
@@ -427,7 +434,7 @@ class Handler(BaseHTTPRequestHandler):
             cookies.load(self.headers.get("Cookie", ""))
         except CookieError:
             pass
-        cookie = cookies.get(COOKIE)
+        cookie = cookies.get(self.session_cookie)
         editor = self.server.editor
         with editor.session(cookie.value if cookie else None, create=is_session) as (key, session):
             if is_session:
@@ -436,7 +443,7 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     printer_name = None
                 self.json({"csrf": session.csrf, "source": session.source.describe() if session.source else None,
-                           "printer_name": printer_name}, cookie=key)
+                           "printer_name": printer_name, "standalone_zine": self.server.standalone_zine}, cookie=key)
                 return
             if self.command == "POST":
                 origin = self.headers.get("Origin")
@@ -444,7 +451,7 @@ class Handler(BaseHTTPRequestHandler):
                                                                  "https://" + hosts[0].lower())
                         or self.headers.get("Sec-Fetch-Site") == "cross-site"
                         or self.headers.get("X-Receipt-CSRF") != session.csrf):
-                    raise RequestError(403, "Reload Receipt Press to start a valid editor request.")
+                    raise RequestError(403, "Reload the editor to start a valid request.")
                 if path == "/api/image":
                     result = self.upload(session)
                 elif path == "/api/sample":
@@ -483,7 +490,8 @@ class ReceiptServer(ThreadingHTTPServer):
     daemon_threads = False
     request_queue_size = 24
 
-    def __init__(self, address, allowed_hosts=()):
+    def __init__(self, address, allowed_hosts=(), *, standalone_zine=False):
+        self.standalone_zine = standalone_zine
         self.editor = Editor()
         self.slots = threading.BoundedSemaphore(16)
         self.allowed_hosts = {"127.0.0.1", "::1", "localhost", socket.gethostname().lower()}
@@ -524,16 +532,20 @@ class ReceiptServer(ThreadingHTTPServer):
         self.editor.close()
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Serve Receipt Press on your local network.")
+def main(*, standalone_zine=False):
+    parser = argparse.ArgumentParser(description="Host Thermal Zine Studio or the Receipt Press image editor.")
+    parser.add_argument("--zine-only", action="store_true", default=standalone_zine,
+                        help="Serve Thermal Zine Studio as the standalone web app at /")
     parser.add_argument("--bind", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8787)
+    parser.add_argument("--port", type=int, help="Listen port (Receipt Press: 8787, standalone zine studio: 8788)")
     parser.add_argument("--allowed-host", action="append", default=[],
                         help="Additional browser hostname or IP (repeatable)")
     args = parser.parse_args()
     allowed = args.allowed_host + [h.strip() for h in os.getenv("RECEIPT_PRESS_ALLOWED_HOSTS", "").split(",")]
-    with ReceiptServer((args.bind, args.port), allowed) as server:
-        print(f"Receipt Press listening on {args.bind}:{server.server_port}", flush=True)
+    port = args.port if args.port is not None else (8788 if args.zine_only else 8787)
+    app_name = "Thermal Zine Studio" if args.zine_only else "Receipt Press"
+    with ReceiptServer((args.bind, port), allowed, standalone_zine=args.zine_only) as server:
+        print(f"{app_name} listening on {args.bind}:{server.server_port}", flush=True)
         # Let service managers stop the listener and clean up temporary photos
         # after any current requests have finished.
         signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown, daemon=True).start())
@@ -541,6 +553,10 @@ def main():
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+
+
+def zine_main():
+    main(standalone_zine=True)
 
 
 if __name__ == "__main__":

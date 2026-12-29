@@ -10,9 +10,16 @@ from contextlib import closing
 from pathlib import Path
 
 
-@unittest.skipUnless(os.getenv("RECEIPT_PRESS_TEST_URL"), "Set RECEIPT_PRESS_TEST_URL to a test server.")
 class ZineBrowserTests(unittest.TestCase):
+    @unittest.skipUnless(os.getenv("RECEIPT_PRESS_TEST_URL"), "Set RECEIPT_PRESS_TEST_URL to a test server.")
     def test_edit_panels_save_reopen_and_export_strip(self):
+        self.check_zine_workflow(os.environ["RECEIPT_PRESS_TEST_URL"], standalone=False)
+
+    @unittest.skipUnless(os.getenv("THERMAL_ZINE_TEST_URL"), "Set THERMAL_ZINE_TEST_URL to a standalone server.")
+    def test_standalone_studio_save_reopen_and_export_strip(self):
+        self.check_zine_workflow(os.environ["THERMAL_ZINE_TEST_URL"], standalone=True)
+
+    def check_zine_workflow(self, url, standalone):
         from PIL import Image
         from playwright.sync_api import expect, sync_playwright
 
@@ -27,10 +34,20 @@ class ZineBrowserTests(unittest.TestCase):
                     context.route("**/api/print", lambda route: route.abort())
                     page = context.new_page()
                     page.on("dialog", lambda dialog: dialog.accept())
-                    page.goto(os.environ["RECEIPT_PRESS_TEST_URL"].rstrip("/") + "/")
-                    page.locator('a[href="/zine"]').click()
+                    page.goto(url.rstrip("/") + "/")
+                    if not standalone:
+                        page.get_by_role("link", name="Thermal Zine Studio").click()
                     save_png = page.locator("#save-png")
                     expect(save_png).to_be_enabled()
+                    expect(page).to_have_title("Thermal Zine Studio")
+                    expect(page.get_by_role("heading", name="Thermal Zine Studio")).to_be_visible()
+                    parent_link = page.get_by_role("link", name="Receipt Press image editor")
+                    if standalone:
+                        expect(parent_link).to_have_count(0)
+                    else:
+                        expect(parent_link).to_be_visible()
+                    credit = page.get_by_role("link", name="Jack Delano, 1942 · Library of Congress")
+                    expect(credit).to_have_attribute("href", "https://www.loc.gov/item/2017839423/")
                     self.assertEqual(page.locator("#template option").count(), 5)
                     page.locator("#template").select_option("negative-collage")
                     page.locator("#title").fill("Night inventory")
@@ -49,6 +66,7 @@ class ZineBrowserTests(unittest.TestCase):
                         "name": "sample.png", "mimeType": "image/png", "buffer": image_data.getvalue(),
                     })
                     expect(page.locator("#asset option:checked")).to_have_attribute("value", re.compile("^upload-"))
+                    expect(page.locator("#plate-credit")).to_be_hidden()
                     page.locator("#caption").fill("Hand-coated sample")
                     page.locator("#mode").select_option("threshold")
                     page.locator("#threshold").focus()
@@ -71,6 +89,14 @@ class ZineBrowserTests(unittest.TestCase):
                     expect(header).to_have_value("DARKROOM  /  TEST PRINT")
                     expect(footer).to_have_value("REASSEMBLED NEGATIVES")
                     page.locator("#template").select_option("collectible-receipt")
+                    header_reset = page.locator("#reset-label-header_left")
+                    expect(header).to_have_value("NIGHT SHIFT PRESS")
+                    expect(header_reset).to_be_disabled()
+                    header.fill("MUNICIPAL STORES")
+                    expect(header_reset).to_be_enabled()
+                    header_reset.click()
+                    expect(header).to_have_value("NIGHT SHIFT PRESS")
+                    expect(header_reset).to_be_disabled()
                     page.locator("#title").fill("Object file")
                     page.locator("#earlier").click()
                     page.locator("#scope").select_option("strip")
@@ -90,7 +116,7 @@ class ZineBrowserTests(unittest.TestCase):
                     project = json.loads(project_file.read_text())
                     self.assertEqual([p["title"] for p in project["pages"]], ["Object file", "Night inventory"])
                     self.assertEqual(project["pages"][1]["labels"], {"header_left": "Back room archive", "footer_left": ""})
-                    self.assertNotIn("labels", project["pages"][0])
+                    self.assertEqual(project["pages"][0]["labels"]["header_left"], "NIGHT SHIFT PRESS")
                     saved_panel = project["pages"][1]["panels"][1]
                     self.assertIn(saved_panel["asset"], project["assets"])
                     self.assertEqual(saved_panel["framing"], {"x": 0, "y": 100, "rotation": 90})

@@ -3,12 +3,12 @@
   "pages": [
     {
       "template": "photographic-essay",
-      "title": "After the last train",
-      "subtitle": "Rain held the light long after the lamps went out. I followed the shining rail until it split in two.",
+      "title": "Where tracks divide",
+      "subtitle": "From the tower window the tracks spread into a fan. Down on the ballast, a plume of steam hides the place where they meet.",
       "panels": [
         {
           "asset": "frame-01",
-          "caption": "The switch, facing east. Water gathers on the idle tongue.",
+          "caption": "Steam beside engine 3680 at the Illinois Central yard.",
           "settings": {
             "mode": "photo",
             "darkness": -6,
@@ -16,11 +16,14 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 65
           }
         },
         {
           "asset": "frame-02",
-          "caption": "One door still open at the far end of the shed.",
+          "caption": "Yard tracks through the tower window.",
           "settings": {
             "mode": "ordered",
             "darkness": -8,
@@ -28,18 +31,26 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 65
           }
         }
-      ]
+      ],
+      "labels": {
+        "header_left": "NIGHT SHIFT  /  YARD WORK",
+        "header_right": "CHICAGO, 1942",
+        "footer_left": "PHOTOGRAPHS   /   JACK DELANO"
+      }
     },
     {
       "template": "negative-collage",
       "title": "Reversal bath",
-      "subtitle": "Three scraps from the same wet shift. The brightest marks dried black on the second pull.",
+      "subtitle": "The tower window gives the yard a frame. Reverse the light and a row of black levers comes up white.",
       "panels": [
         {
           "asset": "frame-02",
-          "caption": "Door / spill of light on corrugated steel",
+          "caption": "Glass / tracks seen through the tower window",
           "settings": {
             "mode": "photo",
             "darkness": -17,
@@ -47,11 +58,14 @@
             "threshold": 128,
             "invert": true,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 60
           }
         },
         {
           "asset": "frame-03",
-          "caption": "Coil / cable lifted from the platform",
+          "caption": "Paper / messages at the yard office",
           "settings": {
             "mode": "ordered",
             "darkness": -12,
@@ -63,7 +77,7 @@
         },
         {
           "asset": "frame-06",
-          "caption": "Wire / insulators against the open sky",
+          "caption": "Hand / a lever on the retarder desk",
           "settings": {
             "mode": "threshold",
             "darkness": 0,
@@ -71,18 +85,21 @@
             "threshold": 136,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 73
           }
         }
       ]
     },
     {
       "template": "experimental-typography",
-      "title": "CROSS TALK",
-      "subtitle": "The wire holds a note until the next pole takes it.",
+      "title": "SLOW RELEASE",
+      "subtitle": "One hand on a lever.\nSteel wheels below.",
       "panels": [
         {
           "asset": "frame-06",
-          "caption": "Carrier wave",
+          "caption": "Retarder tower / sight line",
           "settings": {
             "mode": "threshold",
             "darkness": -3,
@@ -90,11 +107,14 @@
             "threshold": 136,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 27
           }
         },
         {
           "asset": "frame-03",
-          "caption": "Return loop",
+          "caption": "Yard office / message desk",
           "settings": {
             "mode": "ordered",
             "darkness": -12,
@@ -104,16 +124,20 @@
             "auto_levels": true
           }
         }
-      ]
+      ],
+      "labels": {
+        "panel_heading": "A   /   SIGHT LINE",
+        "footer_left": "B   /   MESSAGE DESK"
+      }
     },
     {
       "template": "contact-sheet",
-      "title": "Night shift / roll 07",
-      "subtitle": "Last walk of the municipal freight yard. Six frames, in exposure order.",
+      "title": "Yard work / six views",
+      "subtitle": "Illinois Central, Chicago. Jack Delano photographed these tracks, rooms and crews in November 1942.",
       "panels": [
         {
           "asset": "frame-01",
-          "caption": "Switch points",
+          "caption": "Steam on the approach",
           "settings": {
             "mode": "photo",
             "darkness": -4,
@@ -125,7 +149,7 @@
         },
         {
           "asset": "frame-02",
-          "caption": "Shed door",
+          "caption": "Tower window",
           "settings": {
             "mode": "photo",
             "darkness": -5,
@@ -133,11 +157,14 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 60
           }
         },
         {
           "asset": "frame-03",
-          "caption": "Coiled cable",
+          "caption": "Yard office",
           "settings": {
             "mode": "ordered",
             "darkness": -9,
@@ -145,11 +172,14 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 43
           }
         },
         {
           "asset": "frame-04",
-          "caption": "Stair rail",
+          "caption": "Locomotive repair",
           "settings": {
             "mode": "photo",
             "darkness": -8,
@@ -157,11 +187,14 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 60
           }
         },
         {
           "asset": "frame-05",
-          "caption": "Pressure dial",
+          "caption": "Driving wheel",
           "settings": {
             "mode": "ordered",
             "darkness": -4,
@@ -169,11 +202,14 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 65
           }
         },
         {
           "asset": "frame-06",
-          "caption": "Pole hardware",
+          "caption": "Retarder operator",
           "settings": {
             "mode": "photo",
             "darkness": -8,
@@ -181,28 +217,42 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 38
           }
         }
-      ]
+      ],
+      "labels": {
+        "footer_left": "JACK DELANO   /   NOVEMBER 1942"
+      }
     },
     {
       "template": "collectible-receipt",
-      "title": "Pressure register",
-      "subtitle": "Salvaged from the east pump room. Needle at rest. Glass intact.",
+      "title": "Driving wheel",
+      "subtitle": "The rim nearly fills the frame. A roundhouse worker rests his arms on the edge of the pit below.",
       "panels": [
         {
           "asset": "frame-05",
-          "caption": "Dial face, enamel and glass",
+          "caption": "Roundhouse, Illinois Central yard",
           "settings": {
             "mode": "photo",
-            "darkness": -12,
-            "contrast": 122,
+            "darkness": 5,
+            "contrast": 101,
             "threshold": 128,
             "invert": false,
-            "auto_levels": true
+            "auto_levels": false
+          },
+          "framing": {
+            "y": 65
           }
         }
-      ]
+      ],
+      "labels": {
+        "header_left": "NIGHT SHIFT PRESS",
+        "header_right": "YARD WORK / PLATE 05",
+        "footer_left": "CHICAGO   /   NOVEMBER 1942"
+      }
     }
   ],
   "assets": {}

@@ -71,6 +71,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .page-label input { grid-column: 1 / -1; }
 .source-row { gap: 6px; }
 .source-row select { flex: 1; width: 0; }
+#plate-credit { justify-self: start; color: #315a48; font-size: .85rem; text-underline-offset: 3px; }
 .framing summary { width: fit-content; padding-block: 7px; cursor: pointer; color: var(--muted); font-size: .88rem; }
 .framing[open] { padding-bottom: 7px; }
 .framing > label { font-size: .89rem; font-weight: 580; }
@@ -113,6 +114,7 @@ footer { border-top: 1px solid var(--line); padding-bottom: max(12px,env(safe-ar
   #status { font-size: .81rem; }
 }
 @media (max-width: 370px) {
+  h1 { font-size: 20px; }
   .tool label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .project-files button { max-width: 64px; line-height: 1.12; }
 }

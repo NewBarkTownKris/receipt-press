@@ -1,6 +1,6 @@
-# Night Shift
+# Night Shift · Yard Work
 
-A five-page thermal mini-zine from a fictional freight-depot archive. Six original AI-generated grayscale plates follow a rail switch, a shed doorway, a coil of cable, platform steps, a pressure gauge and overhead lines. The editable projects keep those continuous-tone sources available for a fresh halftone on every render.
+A five-page issue for **Thermal Zine Studio** built from six of Jack Delano’s public-domain photographs of the Illinois Central Railroad yards in Chicago in November 1942. Follow a locomotive into the yard, look out through the tower windows and step inside the roundhouse. Each template starts from a grayscale scan and makes a fresh halftone at the size of the printed panel. The [photograph register](SOURCES.md) identifies each negative, its crop and the Library of Congress rights statement.
 
 [Open the five-page project](night-shift.zine.json) · [Full-length print PNG](examples/night-shift.png)
 
@@ -16,11 +16,13 @@ A five-page thermal mini-zine from a fictional freight-depot archive. Six origin
 
 ## Edit an issue
 
-1. In Receipt Press, open the zine studio at `/zine`. Start with a template or open a saved project. Under **Page text**, open **Headers, footers & labels** to change the wording printed on this page. You can replace the archive name, clear a footer, or rename a contact-sheet frame. Reset an individual label to restore its template wording. Include `{folio}` to print the current page number and page count, or `{serial}` on a collectible receipt to print its generated accession code.
+1. Open Thermal Zine Studio at its own web address, or choose it from Receipt Press at `/zine`. Start with a template or open a saved project. Under **Page text**, open **Headers, footers & labels** to change the wording printed on this page. You can replace the archive name, clear a footer, or rename a contact-sheet frame. Reset an individual label to restore its template wording. Include `{folio}` to print the current page number and page count, or `{serial}` on a collectible receipt to print its generated accession code.
 2. Select a slot and choose a bundled frame or upload a photo. Under **Image framing**, rotate the image or move the crop across its width or height to bring the subject into the frame. Receipt Press crops the continuous-tone image before halftoning it at the panel’s exact dot size.
-3. Under **Halftone**, start with **Floyd–Steinberg** for the wet rails and shadows, **Ordered · 4 × 4 Bayer** for the cables or metal siding, or **Black & white threshold** for a stark silhouette. Invert individual panels for a negative. Watch a single panel as you adjust darkness or contrast.
+3. Under **Halftone**, try **Floyd–Steinberg** for the steam and roundhouse shadows, **Ordered · 4 × 4 Bayer** for the run of control levers, or **Black & white threshold** for a silhouette against a tower window. Invert individual panels for a negative. Watch a single panel as you adjust darkness or contrast.
 4. Add or rearrange pages to build an issue of up to 12 pages. Save the project JSON to keep the text, page order, panel settings and embedded copies of your uploads. Bundled plates are referenced by ID. Reopen the JSON to make another edition.
 5. Select a page or the full strip and export the PNG. The web preview, download and print action use the same prepared raster.
+
+Projects from earlier releases still open. Slots that reference a built-in frame now use the corresponding archive photograph. Uploaded images are embedded in the project and keep their original contents.
 
 ## Generate from Python
 

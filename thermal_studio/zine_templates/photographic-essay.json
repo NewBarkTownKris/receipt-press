@@ -3,12 +3,12 @@
   "pages": [
     {
       "template": "photographic-essay",
-      "title": "After the last train",
-      "subtitle": "Rain held the light long after the lamps went out. I followed the shining rail until it split in two.",
+      "title": "Where tracks divide",
+      "subtitle": "From the tower window the tracks spread into a fan. Down on the ballast, a plume of steam hides the place where they meet.",
       "panels": [
         {
           "asset": "frame-01",
-          "caption": "The switch, facing east. Water gathers on the idle tongue.",
+          "caption": "Steam beside engine 3680 at the Illinois Central yard.",
           "settings": {
             "mode": "photo",
             "darkness": -6,
@@ -16,11 +16,14 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 65
           }
         },
         {
           "asset": "frame-02",
-          "caption": "One door still open at the far end of the shed.",
+          "caption": "Yard tracks through the tower window.",
           "settings": {
             "mode": "ordered",
             "darkness": -8,
@@ -28,9 +31,17 @@
             "threshold": 128,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 65
           }
         }
-      ]
+      ],
+      "labels": {
+        "header_left": "NIGHT SHIFT  /  YARD WORK",
+        "header_right": "CHICAGO, 1942",
+        "footer_left": "PHOTOGRAPHS   /   JACK DELANO"
+      }
     }
   ],
   "assets": {}

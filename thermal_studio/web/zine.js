@@ -7,8 +7,12 @@ const templates = {
   "collectible-receipt": "Collectible receipt",
 };
 const frames = {
-  "frame-01": "Rail switch", "frame-02": "Shed doorway", "frame-03": "Cable coil",
-  "frame-04": "Platform steps", "frame-05": "Pressure gauge", "frame-06": "Overhead wires",
+  "frame-01": {name: "Steam on the approach", item: "2017839423"},
+  "frame-02": {name: "Tower window", item: "2017839416"},
+  "frame-03": {name: "Yard office", item: "2017839337"},
+  "frame-04": {name: "Locomotive repair", item: "2017839384"},
+  "frame-05": {name: "Driving wheel", item: "2017839338"},
+  "frame-06": {name: "Retarder operator", item: "2017839404"},
 };
 const toneDefaults = {mode: "photo", darkness: 0, contrast: 100, threshold: 128, invert: false, auto_levels: true};
 const centered = {x: 50, y: 50, rotation: 0};
@@ -58,7 +62,7 @@ function pageChoices() {
 }
 function panelChoices() {
   setChoices(el("panel-select"), page().panels.map((p, i) =>
-    [i, pad(i + 1) + "   " + (p.caption || frames[p.asset] || "Uploaded image")]), panelIndex);
+    [i, pad(i + 1) + "   " + (p.caption || frames[p.asset]?.name || "Uploaded image")]), panelIndex);
 }
 function showPanel() {
   const current = panel();
@@ -75,9 +79,14 @@ function showPanel() {
   }
   showValues();
   const assets = Object.keys(project.assets);
-  const entries = Object.entries(frames).map(([id, name]) => [id, id.slice(-2) + " · " + name]);
+  const entries = Object.entries(frames).map(([id, frame]) => [id, id.slice(-2) + " · " + frame.name]);
   for (const id of assets) entries.push([id, "Upload · " + id.slice("upload-".length)]);
   setChoices(el("asset"), entries, current.asset);
+  const frame = frames[current.asset];
+  const credit = el("plate-credit");
+  credit.hidden = !frame;
+  if (frame) credit.href = "https://www.loc.gov/item/" + frame.item + "/";
+  else credit.removeAttribute("href");
   const used = referencedAssets();
   el("clean-assets").hidden = !assets.some(id => !used.has(id));
 }
@@ -94,6 +103,7 @@ function showLabels() {
   el("label-help").textContent = current.template === "collectible-receipt"
     ? help + " {serial} prints the receipt’s generated ID." : help;
   const rows = Object.entries(fields).map(([key, field]) => {
+    const templateText = catalog[current.template].labels?.[key] ?? field.default;
     const row = document.createElement("div");
     row.className = "page-label";
     const input = document.createElement("input");
@@ -112,7 +122,7 @@ function showLabels() {
     reset.className = "text-action";
     reset.textContent = "Reset";
     reset.setAttribute("aria-label", "Reset " + field.label);
-    reset.disabled = !Object.hasOwn(current.labels ?? {}, key);
+    reset.disabled = input.value === templateText;
 
     input.oninput = () => {
       const line = input.value.replace(invalidLabelCharacters, " ");
@@ -124,11 +134,11 @@ function showLabels() {
         current.labels ??= {};
         current.labels[key] = input.value;
       }
-      reset.disabled = !Object.hasOwn(current.labels ?? {}, key);
+      reset.disabled = input.value === templateText;
       edited();
     };
     reset.onclick = () => {
-      input.value = field.default;
+      input.value = templateText;
       input.oninput();
       input.focus();
     };
@@ -192,6 +202,7 @@ async function responseOf(response) {
 }
 async function getSession() {
   session = await (await responseOf(await fetch("/api/session", {cache: "no-store"}))).json();
+  el("receipt-press-link").hidden = session.standalone_zine;
 }
 async function post(path, data) {
   return (await responseOf(await fetch(path, {
@@ -217,7 +228,7 @@ async function renderLatest() {
     if (ticket !== version) return;
     const image = new Image();
     image.id = "proof-image";
-    image.alt = isStrip() ? "Rendered mini-zine strip" : "Rendered zine page " + (pageIndex + 1);
+    image.alt = isStrip() ? "Rendered zine strip" : "Rendered zine page " + (pageIndex + 1);
     image.src = result.preview_url;
     await image.decode();
     if (ticket !== version) return;
@@ -264,7 +275,7 @@ function fitPreview() {
   image.style.imageRendering = scale >= 1 ? "pixelated" : "auto";
 }
 function filename(stem) {
-  return (stem || "mini-zine").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "mini-zine";
+  return (stem || "").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "thermal-zine";
 }
 function download(blob, name) {
   const url = URL.createObjectURL(blob);

@@ -76,8 +76,38 @@ class WebWorkflowTests(unittest.TestCase):
         self.addCleanup(self.editor.close)
         self.enterContext(patch.object(web.Handler, "log_message"))
         self.enterContext(patch.object(web, "load_destination", return_value=SimpleNamespace(name="Test printer")))
-        self.server = SimpleNamespace(editor=self.editor, allowed_hosts={"receipt.local"})
+        self.server = SimpleNamespace(editor=self.editor, allowed_hosts={"receipt.local"}, standalone_zine=False)
         self.client = Client(self.server)
+
+    def test_standalone_zine_serves_and_exports_on_its_own_without_a_printer(self):
+        integrated, _ = self.client.open()
+        self.assertFalse(integrated["standalone_zine"])
+        self.assertTrue(self.client.cookie.startswith("receipt_press_session="))
+        _, home, _ = self.client.request("GET", "/")
+        self.assertIn(b"/studio.js", home)
+        self.server.standalone_zine = True
+        self.assertEqual(self.client.request("POST", "/api/zine/render", {})[0], 401)
+        with patch.object(web, "load_destination", side_effect=ValueError("No printer configured")):
+            standalone, _ = self.client.open()
+        self.assertTrue(standalone["standalone_zine"])
+        self.assertIsNone(standalone["printer_name"])
+        self.assertTrue(self.client.cookie.startswith("thermal_zine_session="))
+        for path in ["/", "/zine", "/zine/"]:
+            status, home, _ = self.client.request("GET", path)
+            self.assertEqual(status, 200)
+            self.assertIn(b"/zine.js", home)
+            self.assertNotIn(b"/studio.js", home)
+        for path in ["/api/image", "/api/render", "/api/sample"]:
+            self.assertEqual(self.client.request("POST", path)[0], 404)
+        self.assertEqual(self.client.request("GET", "/healthz")[0], 200)
+        _, catalog, _ = self.client.request("GET", "/api/zine/templates")
+        project = {"version": 1, "pages": [catalog["templates"]["contact-sheet"]], "assets": {}}
+        status, proof, _ = self.client.request("POST", "/api/zine/render", {"project": project})
+        self.assertEqual(status, 200, proof)
+        status, exported, _ = self.client.request("GET", proof["download_url"])
+        self.assertEqual(status, 200)
+        with Image.open(io.BytesIO(exported)) as png:
+            self.assertEqual((png.mode, png.size), ("1", (512, 720)))
 
     def sample_proof(self):
         self.client.open()

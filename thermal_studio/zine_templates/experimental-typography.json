@@ -3,12 +3,12 @@
   "pages": [
     {
       "template": "experimental-typography",
-      "title": "CROSS TALK",
-      "subtitle": "The wire holds a note until the next pole takes it.",
+      "title": "SLOW RELEASE",
+      "subtitle": "One hand on a lever.\nSteel wheels below.",
       "panels": [
         {
           "asset": "frame-06",
-          "caption": "Carrier wave",
+          "caption": "Retarder tower / sight line",
           "settings": {
             "mode": "threshold",
             "darkness": -3,
@@ -16,11 +16,14 @@
             "threshold": 136,
             "invert": false,
             "auto_levels": true
+          },
+          "framing": {
+            "y": 27
           }
         },
         {
           "asset": "frame-03",
-          "caption": "Return loop",
+          "caption": "Yard office / message desk",
           "settings": {
             "mode": "ordered",
             "darkness": -12,
@@ -30,7 +33,11 @@
             "auto_levels": true
           }
         }
-      ]
+      ],
+      "labels": {
+        "panel_heading": "A   /   SIGHT LINE",
+        "footer_left": "B   /   MESSAGE DESK"
+      }
     }
   ],
   "assets": {}
