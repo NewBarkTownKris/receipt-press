@@ -22,6 +22,7 @@ const MiB = 1024 * 1024;
 const MAX_PAGES = 12;
 let catalog, labelFields, session, project, undo;
 let pageIndex = 0, panelIndex = 0;
+let pageZoom = "fit";
 let version = 0, timer, rendering = false, proof, printIntent, printed = false;
 let busy = false, dirty = false, failedUpload = null;
 const page = () => project.pages[pageIndex];
@@ -239,7 +240,20 @@ async function renderLatest() {
     image.src = result.preview_url;
     await image.decode();
     if (ticket !== version) return;
-    el("paper").replaceChildren(image);
+    el("proof-image")?.remove();
+    el("paper").prepend(image);
+    const pages = isStrip() ? project.pages : [];
+    el("page-overview").replaceChildren(...pages.map((p, index) => {
+      const tile = document.createElement("li");
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", "Page " + (index + 1) + " of " + pages.length + ": " + (p.title || templates[p.template]));
+      const folio = document.createElement("span");
+      folio.textContent = pad(index + 1);
+      folio.setAttribute("aria-hidden", "true");
+      tile.append(canvas, folio);
+      return tile;
+    }));
     el("paper").hidden = false;
     el("empty").hidden = true;
     proof = result;
@@ -269,13 +283,60 @@ async function renderLatest() {
     }
   }
 }
+function fitOverview(image, grid) {
+  const mat = el("mat");
+  const padding = getComputedStyle(mat);
+  const availableWidth = mat.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight);
+  const availableHeight = mat.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom);
+  const style = getComputedStyle(grid);
+  const gap = parseFloat(style.columnGap);
+  const labelHeight = parseFloat(style.lineHeight);
+  const count = grid.children.length;
+  const pageHeight = image.naturalHeight / count;
+  const aspect = image.naturalWidth / pageHeight;
+  // Try each row length. The limiting axis changes as the window and page count change.
+  let bestColumns = 1, bestWidth = 0;
+  for (let columns = 1; columns <= count; columns++) {
+    const rows = Math.ceil(count / columns);
+    const width = (availableWidth - (columns - 1) * gap) / columns;
+    const height = (availableHeight - (rows - 1) * gap) / rows - labelHeight;
+    const tileWidth = Math.min(width, height * aspect);
+    if (tileWidth > bestWidth) {
+      bestWidth = tileWidth;
+      bestColumns = columns;
+    }
+  }
+  const width = Math.max(1, Math.floor(bestWidth));
+  grid.style.gridTemplateColumns = "repeat(" + bestColumns + ", " + width + "px)";
+  grid.style.setProperty("--folio-height", Math.floor(width / aspect) + "px");
+  const pixels = Math.min(image.naturalWidth, Math.ceil(width * window.devicePixelRatio));
+  Array.from(grid.children).forEach((tile, index) => {
+    const canvas = tile.firstElementChild;
+    const height = Math.max(1, Math.round(pixels / aspect));
+    if (canvas.width === pixels && canvas.height === height) return;
+    canvas.width = pixels;
+    canvas.height = height;
+    canvas.getContext("2d").drawImage(image, 0, index * pageHeight, image.naturalWidth,
+      pageHeight, 0, 0, pixels, height);
+  });
+}
 function fitPreview() {
   const image = el("proof-image");
-  if (!image || !image.naturalWidth) return;
+  if (!image || !image.naturalWidth || el("paper").hidden) return;
   const stage = el("viewport");
+  const zoom = el("zoom").value;
+  const grid = el("page-overview");
+  const overview = isStrip() && zoom === "fit" && grid.childElementCount > 0;
+  stage.classList.toggle("overview", overview);
+  stage.setAttribute("aria-label", overview ? "Whole zine overview" : "Zine proof, scroll to inspect");
+  grid.hidden = !overview;
+  image.hidden = overview;
+  if (overview) {
+    fitOverview(image, grid);
+    return;
+  }
   const availableWidth = Math.max(1, stage.clientWidth - 36);
   const availableHeight = Math.max(1, stage.clientHeight - 36);
-  const zoom = el("zoom").value;
   let scale = Number(zoom) / 100;
   if (zoom === "width") scale = availableWidth / image.naturalWidth;
   if (zoom === "fit") scale = Math.min(availableWidth / image.naturalWidth, availableHeight / image.naturalHeight);
@@ -585,7 +646,17 @@ el("save-png").onclick = () => outputPNG();
 el("add-to-queue").onclick = () => outputPNG(true);
 el("print").onclick = event => { if (event.detail < 2) void printProof(); };
 el("zoom").onchange = fitPreview;
-el("scope").onchange = invalidate;
+el("scope").onchange = () => {
+  const zoom = el("zoom");
+  if (isStrip()) pageZoom = zoom.value;
+  zoom.value = isStrip() ? "fit" : pageZoom;
+  zoom.options[0].text = isStrip() ? "All pages" : "Fit proof";
+  el("paper").hidden = true;
+  el("empty").textContent = "Preparing the proof…";
+  el("empty").hidden = false;
+  el("viewport").scrollTo(0, 0);
+  invalidate();
+};
 el("retry").onclick = () => {
   failedUpload = null;
   if (project) invalidate(); else start();

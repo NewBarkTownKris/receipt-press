@@ -41,6 +41,18 @@ main { display: grid; grid-template-columns: minmax(0,1fr) clamp(320px,32vw,405p
 #mat { width: max-content; min-width: 100%; min-height: 100%; display: grid; place-items: center; padding: 18px; }
 #paper { width: max-content; height: max-content; background: white; box-shadow: 0 2px 9px #1d211e88; }
 #proof-image { display: block; image-rendering: auto; }
+#viewport.overview { overflow: hidden; }
+#viewport.overview #mat { width: 100%; height: 100%; padding: clamp(4px,1vw,12px); }
+#viewport.overview #paper { background: transparent; box-shadow: none; }
+#page-overview {
+  display: grid; gap: clamp(3px,1vw,10px); margin: 0; padding: 0; list-style: none;
+  font: 11px/14px "Courier New", monospace; color: #f4f1e9; text-align: center;
+}
+#page-overview li { min-width: 0; }
+#page-overview canvas {
+  display: block; width: 100%; height: var(--folio-height); background: white;
+  box-shadow: 0 1px 4px #1d211e88;
+}
 #empty { color: #f6f4e9; }
 #viewport[aria-busy=true] #paper { opacity: .65; }
 .proof-spec { font: 12px/1.4 "Courier New", monospace; font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--line); }

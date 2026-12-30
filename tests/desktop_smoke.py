@@ -130,6 +130,19 @@ def inspect_studio(page):
     expect(page.locator("#print-queue")).to_be_enabled()
     thumbnail = page.locator("#queue-list li img").get_attribute("src")
     assert base64.b64decode(thumbnail.split(",", 1)[1], validate=True) == png
+    page.locator("#close-queue").click()
+
+    # A freshly extracted desktop app must fit every folio after leaving a zoomed-in page.
+    for _ in range(4):
+        page.locator("#add-page").click()
+    page.locator("#zoom").select_option("400")
+    page.locator("#scope").select_option("strip")
+    tiles = page.locator("#page-overview > li")
+    expect(tiles).to_have_count(5)
+    expect(page.locator("#zoom")).to_have_value("fit")
+    expect(add).to_be_enabled()
+    for index in range(5):
+        expect(tiles.nth(index)).to_be_in_viewport(ratio=0.99)
     assert not unexpected, unexpected
 
 
@@ -146,7 +159,7 @@ def main():
             page = browser.contexts[0].pages[0]
             page.wait_for_url("http://127.0.0.1:*/**")
             inspect_studio(page)
-    print("Desktop smoke passed: five local templates, one-bit PNG export and persistent queue.")
+    print("Desktop smoke passed: offline templates, PNG export, local queue and five-page overview.")
 
 
 if __name__ == "__main__":

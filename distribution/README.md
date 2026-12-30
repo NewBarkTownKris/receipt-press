@@ -17,7 +17,7 @@ The Windows download is unsigned and the Mac download is ad-hoc signed without A
 ## Make and print a zine
 
 1. Choose a template or use **Open project** to try the included five-page `night-shift.zine.json`. Replace photographs in **Images**, then set the crop, rotation and halftone for each panel. **Save project** writes an editable JSON file with your uploaded images.
-2. Select **Current page** or **Whole zine**. **Export PNG** saves the finished one-bit image at its native 512-dot width.
+2. Select **Whole zine** to see all pages together in reading order. Zoom in to inspect the dots, or select **Current page** to work on one page. **Export PNG** saves the selected page or the continuous whole-zine strip at its native 512-dot width.
 3. Use **Add to queue** to keep a copy of that output. Subsequent edits leave the queued copy intact. Queued items stay in this app’s local profile across launches until you remove them.
 4. Open **Print queue**, review the items, and choose **Print queue…**. Choose any printer installed on your computer or a PDF destination offered by your operating system. Printing or canceling leaves the queue available for another copy.
 

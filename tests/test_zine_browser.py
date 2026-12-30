@@ -12,6 +12,113 @@ from pathlib import Path
 
 
 class ZineBrowserTests(unittest.TestCase):
+    def check_overview(self, page, count):
+        from playwright.sync_api import expect
+
+        tiles = page.locator("#page-overview > li")
+        expect(tiles).to_have_count(count)
+        expect(tiles.last).to_be_visible()
+        expect(page.locator("#proof-image")).to_be_hidden()
+        layout = tiles.evaluate_all("""tiles => {
+            const stage = document.getElementById('viewport');
+            const bounds = stage.getBoundingClientRect();
+            const boxes = tiles.map(tile => tile.getBoundingClientRect());
+            return {
+                fits: boxes.every(box => box.width > 0 && box.height > 0 &&
+                    box.left >= bounds.left - 1 && box.right <= bounds.right + 1 &&
+                    box.top >= bounds.top - 1 && box.bottom <= bounds.bottom + 1),
+                scrolls: stage.scrollWidth > stage.clientWidth + 1 || stage.scrollHeight > stage.clientHeight + 1,
+                columns: new Set(boxes.map(box => Math.round(box.x))).size,
+            };
+        }""")
+        self.assertTrue(layout["fits"], layout)
+        self.assertFalse(layout["scrolls"], layout)
+        if count >= 5:
+            self.assertGreater(layout["columns"], 1)
+
+        # Verify the visible raster in each slot against its corresponding region of the
+        # actual strip. This catches a grid of repeated first pages and incorrect crops.
+        mismatches = tiles.locator("canvas").evaluate_all("""canvases => {
+            const source = document.getElementById('proof-image');
+            return canvases.flatMap((canvas, index) => {
+                const expected = document.createElement('canvas');
+                expected.width = canvas.width;
+                expected.height = canvas.height;
+                const ctx = expected.getContext('2d');
+                ctx.drawImage(source, 0, index * 720, 512, 720, 0, 0, canvas.width, canvas.height);
+                const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+                const actual = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+                return pixels.every((channel, i) => channel === actual[i]) ? [] : [index + 1];
+            });
+        }""")
+        self.assertEqual(tiles.locator("canvas").count(), count)
+        self.assertEqual(mismatches, [])
+
+    @unittest.skipUnless(os.getenv("THERMAL_ZINE_TEST_URL"), "Set THERMAL_ZINE_TEST_URL to a standalone server.")
+    def test_whole_zine_fits_every_page_and_preserves_strip_output(self):
+        from PIL import Image, ImageChops
+        from playwright.sync_api import expect, sync_playwright
+
+        project = json.loads((Path(__file__).resolve().parents[1] / "zines/night-shift.zine.json").read_text())
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=os.getenv("RECEIPT_PRESS_TEST_CHROMIUM"))
+            for width, height in ((1280, 850), (320, 640)):
+                with self.subTest(width=width), closing(browser.new_context(
+                    viewport={"width": width, "height": height}, is_mobile=width < 700, has_touch=width < 700
+                )) as context:
+                    context.route("**/api/print", lambda route: route.abort())
+                    page = context.new_page()
+                    page.goto(os.environ["THERMAL_ZINE_TEST_URL"])
+                    export = page.locator("#save-png")
+                    zoom = page.locator("#zoom")
+                    scope = page.locator("#scope")
+                    source = page.locator("#proof-image")
+                    expect(export).to_be_enabled()
+                    for count in (1, 5, 12):
+                        pages = [dict(project["pages"][i % 5], title=f"Field notes {i + 1}") for i in range(count)]
+                        page.locator("#project-file").set_input_files({
+                            "name": "field-notes.zine.json", "mimeType": "application/json",
+                            "buffer": json.dumps(dict(project, pages=pages)).encode(),
+                        })
+                        expect(page.locator("#page-select option")).to_have_count(count)
+                        zoom.select_option("400")
+                        page.locator("#viewport").evaluate("v => v.scrollTo(v.scrollWidth, v.scrollHeight)")
+                        scope.select_option("strip")
+                        expect(zoom).to_have_value("fit")
+                        expect(source).to_have_js_property("naturalHeight", 720 * count)
+                        expect(export).to_be_enabled()
+                        self.check_overview(page, count)
+                        if count < 12:
+                            scope.select_option("page")
+                            expect(zoom).to_have_value("400")
+                            expect(source).to_be_visible()
+                            expect(export).to_be_enabled()
+
+                    page.set_viewport_size({"width": 790 if width > 700 else 390, "height": height + 120})
+                    # Let ResizeObserver lay out and repaint the tiles after changing the available space.
+                    page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+                    self.check_overview(page, 12)
+                    before_edit = context.request.get(source.evaluate("img => img.src")).body()
+                    page.locator("#page-select").select_option(index=11)
+                    expect(page.locator("#title")).to_have_value("Field notes 12")
+                    page.locator("#title").fill("Edited last page")
+                    expect(export).to_be_enabled()
+                    self.check_overview(page, 12)
+                    with page.expect_download() as download:
+                        export.click()
+                    strip = Path(download.value.path()).read_bytes()
+                    with Image.open(io.BytesIO(before_edit)) as before, Image.open(io.BytesIO(strip)) as after:
+                        self.assertEqual((after.mode, after.size), ("1", (512, 12 * 720)))
+                        difference = ImageChops.difference(before, after).getbbox()
+                        self.assertIsNotNone(difference)
+                        self.assertGreaterEqual(difference[1], 11 * 720)
+                    page.locator("#add-to-queue").click()
+                    expect(page.locator("#queue-count")).to_have_text("1")
+                    page.locator("#open-queue").click()
+                    queued = page.locator("#queue-list li img").get_attribute("src")
+                    self.assertEqual(base64.b64decode(queued.split(",", 1)[1]), strip)
+            browser.close()
+
     @unittest.skipUnless(os.getenv("RECEIPT_PRESS_TEST_URL"), "Set RECEIPT_PRESS_TEST_URL to a test server.")
     def test_edit_panels_save_reopen_and_export_strip(self):
         self.check_zine_workflow(os.environ["RECEIPT_PRESS_TEST_URL"], standalone=False)

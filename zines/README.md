@@ -20,7 +20,7 @@ A five-page issue for **Thermal Zine Studio** built from six of Jack Delano’s 
 2. Select a slot and choose a bundled frame or upload a photo. Under **Image framing**, rotate the image or move the crop across its width or height to bring the subject into the frame. Receipt Press crops the continuous-tone image before halftoning it at the panel’s exact dot size.
 3. Under **Halftone**, try **Floyd–Steinberg** for the steam and roundhouse shadows, **Ordered · 4 × 4 Bayer** for the run of control levers, or **Black & white threshold** for a silhouette against a tower window. Invert individual panels for a negative. Watch a single panel as you adjust darkness or contrast.
 4. Add or rearrange pages to build an issue of up to 12 pages. Save the project JSON to keep the text, page order, panel settings and embedded copies of your uploads. Bundled plates are referenced by ID. Reopen the JSON to make another edition.
-5. Select a page or the full strip and export the PNG. The web preview, download and print action use the same prepared raster.
+5. Choose **Whole zine** to preview all pages together in reading order. Export the continuous strip as a PNG, or choose **Current page** to export a single folio. Both outputs use the dots shown in the preview.
 
 Projects from earlier releases still open. Slots that reference a built-in frame now use the corresponding archive photograph. Uploaded images are embedded in the project and keep their original contents.
 
