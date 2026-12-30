@@ -104,6 +104,17 @@ def inspect_studio(page):
         expect(add).to_be_enabled()
         expect(page.locator("#proof-image")).to_have_js_property("naturalWidth", 512)
 
+    # Exercise the new panel mode in the installed renderer, including the PNG import path.
+    source = io.BytesIO()
+    Image.linear_gradient("L").save(source, "PNG")
+    page.locator("#panel-file").set_input_files({
+        "name": "shaded.png", "mimeType": "image/png", "buffer": source.getvalue(),
+    })
+    expect(page.locator("#asset")).to_have_value("upload-shaded")
+    page.locator("#mode").select_option(label="Shaded document")
+    expect(page.locator("#auto")).not_to_be_checked()
+    expect(add).to_be_enabled()
+
     # Capture the same finished PNG the native Save dialog receives, without choosing a user file.
     page.evaluate("""() => {
         const blobs = new Map();
@@ -134,7 +145,11 @@ def inspect_studio(page):
     # Save the edit before reloading so the unsaved-changes prompt stays out of the test.
     page.locator("#save-project").click()
     saved = page.locator("html[data-exported^='data:application/json']").get_attribute("data-exported")
-    assert json.loads(base64.b64decode(saved.split(",", 1)[1]))["pages"][0]["template"] == choices[-1]
+    project = json.loads(base64.b64decode(saved.split(",", 1)[1]))
+    assert project["pages"][0]["template"] == choices[-1]
+    assert project["pages"][0]["panels"][0]["settings"]["mode"] == "sauvola"
+    assert project["assets"]["upload-shaded"] == "data:image/png;base64," + base64.b64encode(
+        source.getvalue()).decode("ascii")
     page.reload()
     page.locator("#open-queue").click()
     expect(page.locator("#print-queue")).to_be_enabled()

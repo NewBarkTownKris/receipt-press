@@ -37,17 +37,28 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libegl1 libgl1 libasound2 libnss3 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 xvfb xauth
+          sudo apt-get install -y libegl1 libgl1 libasound2 libnss3 libcups2 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 xvfb xauth xz-utils
       - name: Freeze the native app
         run: python -m PyInstaller --noconfirm packaging/zine-desktop.spec
-      - name: Archive and exercise the extracted download
+      - name: Install the Windows setup compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --version=6.4.3 --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Build and test the installed desktop app
         if: runner.os != 'Linux'
-        run: python packaging/archive_desktop.py --smoke-test
-      - name: Archive and exercise the extracted Linux download
+        run: python packaging/installers.py --smoke-test
+      - name: Build and test the Linux installer
         if: runner.os == 'Linux'
         env:
           QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu
-        run: xvfb-run -a python packaging/archive_desktop.py --smoke-test
+        run: xvfb-run -a python packaging/build_linux_installer.py --smoke-test
+      - name: Verify offline installation in a clean Ubuntu 22.04 environment
+        if: runner.os == 'Linux'
+        run: bash packaging/test_linux_offline.sh dist/release/thermal-zine-studio-*-linux-x86_64.tar.xz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: thermal-zine-studio-${{ matrix.target }}

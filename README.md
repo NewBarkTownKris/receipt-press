@@ -14,7 +14,9 @@ Thermal Zine Studio turns photographs and type into pocket-sized, 512-dot public
 
 ### Download the desktop studio
 
-Get [Thermal Zine Studio for Windows, macOS or Linux](https://github.com/NewBarkTownKris/receipt-press/releases/latest). It opens in its own window and works offline. The editor, templates, photographs and typefaces travel with the app. [Desktop setup and printing](distribution/README.md)
+Choose the installer for your computer or download the CD image for Windows x64, both Mac architectures and Linux x86-64. The desktop studio works offline and includes its Python runtime, image renderer, Qt WebEngine, templates, photographs and typefaces. [Downloads and updates](https://github.com/NewBarkTownKris/receipt-press/releases/latest) · [Installation, settings and printing guide](distribution/README.md)
+
+**Build from source.** Use Python 3.12 on each target OS and architecture. Install the pinned build tools with `python -m pip install -r packaging/desktop-requirements.txt playwright==1.66.1`, then freeze the app with `python -m PyInstaller packaging/zine-desktop.spec`. On Windows (Inno Setup 6) or macOS, run `python packaging/installers.py --smoke-test`. On Linux, run `xvfb-run -a python packaging/build_linux_installer.py --smoke-test`. Collect the four resulting installers in one Linux directory and run `python packaging/build_disc.py PATH_TO_INSTALLERS` with `genisoimage` and `isoinfo` installed. The verified ISO is written beside the installers. [Native build environments and offline checks](.github/workflows/zine-desktop.yml)
 
 Choose **Current page** or **Whole zine**. **Export PNG** saves a 512-dot-wide, one-bit image. **Add to queue** keeps a snapshot on this computer so you can keep editing. When the batch is ready, open **Print queue** and choose your printer in the system dialog.
 
