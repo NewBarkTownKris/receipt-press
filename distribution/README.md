@@ -9,7 +9,7 @@ Choose the archive for your operating system and processor from the [desktop rel
 | Platform | Launch |
 | --- | --- |
 | Windows x64 | Extract the entire ZIP to a folder. Open **Thermal Zine Studio.exe** and keep its accompanying files in that folder. |
-| macOS 14+ | Choose Apple silicon or Intel to match your Mac. Extract the ZIP, move **Thermal Zine Studio.app** to Applications, then open it. |
+| macOS 14.4+ | Choose Apple silicon or Intel to match your Mac. Extract the ZIP, move **Thermal Zine Studio.app** to Applications, then open it. |
 | Linux x86-64 | Extract the `.tar.gz` with your archive manager or `tar -xzf`. Open **Thermal Zine Studio** inside the extracted app folder. The build targets Ubuntu 22.04 and compatible graphical desktop environments. |
 
 The Windows download is unsigned and the Mac download is ad-hoc signed without Apple notarization. Your system may ask you to review the app on first launch. [Apple’s guide to opening downloaded apps](https://support.apple.com/en-us/102445)

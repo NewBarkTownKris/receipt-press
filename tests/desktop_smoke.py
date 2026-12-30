@@ -95,24 +95,36 @@ def inspect_studio(page):
         expect(page.locator("#proof-image")).to_have_js_property("naturalWidth", 512)
 
     # Capture the same finished PNG the native Save dialog receives, without choosing a user file.
-    page.evaluate("""document.addEventListener('click', async event => {
-        const anchor = event.target.closest('a[download]');
-        if (!anchor) return;
-        event.preventDefault();
-        const blob = await (await fetch(anchor.href)).blob();
-        const reader = new FileReader();
-        reader.onload = () => { window.smokePNG = reader.result; };
-        reader.readAsDataURL(blob);
-    });""")
+    page.evaluate("""() => {
+        const blobs = new Map();
+        const makeURL = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = blob => {
+            const url = makeURL(blob);
+            blobs.set(url, blob);
+            return url;
+        };
+        document.addEventListener('click', event => {
+            const anchor = event.target.closest('a[download]');
+            if (!anchor) return;
+            event.preventDefault();
+            const reader = new FileReader();
+            reader.onload = () => { document.documentElement.dataset.exported = reader.result; };
+            reader.readAsDataURL(blobs.get(anchor.href));
+        });
+    }""")
     page.locator("#save-png").click()
-    page.wait_for_function("Boolean(window.smokePNG)")
-    png = base64.b64decode(page.evaluate("window.smokePNG").split(",", 1)[1], validate=True)
+    downloaded = page.locator("html[data-exported]").get_attribute("data-exported")
+    png = base64.b64decode(downloaded.split(",", 1)[1], validate=True)
     with Image.open(io.BytesIO(png)) as image:
         assert image.format == "PNG" and image.mode == "1" and image.size == (512, 720)
         assert len(image.getcolors()) == 2
 
     add.click()
     expect(page.locator("#queue-count")).to_have_text("1")
+    # Save the edit before reloading so the unsaved-changes prompt stays out of the test.
+    page.locator("#save-project").click()
+    saved = page.locator("html[data-exported^='data:application/json']").get_attribute("data-exported")
+    assert json.loads(base64.b64decode(saved.split(",", 1)[1]))["pages"][0]["template"] == choices[-1]
     page.reload()
     page.locator("#open-queue").click()
     expect(page.locator("#print-queue")).to_be_enabled()

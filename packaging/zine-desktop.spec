@@ -35,6 +35,9 @@ analysis = Analysis(
         "PySide2", "PyQt5", "PyQt6", "IPython", "numpy", "matplotlib", "pytest",
     ],
 )
+if sys.platform == "linux":
+    # Qt's print dialog uses the host's CUPS installation and printer settings.
+    analysis.binaries = [item for item in analysis.binaries if not Path(item[0]).name.startswith("libcups.so")]
 exe = EXE(
     PYZ(analysis.pure), analysis.scripts, [],
     exclude_binaries=True, name=name, console=False, upx=False,
@@ -49,6 +52,6 @@ if sys.platform == "darwin":
         info_plist={
             "CFBundleShortVersionString": version,
             "LSApplicationCategoryType": "public.app-category.graphics-design",
-            "LSMinimumSystemVersion": "14.0",
+            "LSMinimumSystemVersion": "14.4",
         },
     )

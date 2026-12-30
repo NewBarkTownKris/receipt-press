@@ -31,7 +31,8 @@ jobs:
           cache: pip
           cache-dependency-path: packaging/desktop-requirements.txt
       - name: Install desktop build dependencies
-        run: python -m pip install --only-binary=:all: -r packaging/desktop-requirements.txt playwright==1.66.1
+        run: |
+          python -m pip install --only-binary=:all: -r packaging/desktop-requirements.txt playwright==1.66.1
       - name: Install Linux desktop libraries and virtual display
         if: runner.os == 'Linux'
         run: |
