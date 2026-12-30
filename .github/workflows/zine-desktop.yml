@@ -56,12 +56,12 @@ jobs:
         env:
           QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu
         run: xvfb-run -a python packaging/build_linux_installer.py --smoke-test
-      - name: Verify offline installation in a clean Ubuntu 22.04 environment
-        if: runner.os == 'Linux'
-        run: bash packaging/test_linux_offline.sh dist/release/thermal-zine-studio-*-linux-x86_64.tar.xz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: thermal-zine-studio-${{ matrix.target }}
           path: dist/release/*-${{ matrix.target }}.*
           compression-level: 0
           if-no-files-found: error
+      - name: Verify offline installation in a clean Ubuntu 22.04 environment
+        if: runner.os == 'Linux'
+        run: bash packaging/test_linux_offline.sh dist/release/thermal-zine-studio-*-linux-x86_64.tar.xz
