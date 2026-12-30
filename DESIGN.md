@@ -60,7 +60,7 @@ components:
 
 **Creative North Star: The dusk publishing desk**
 
-Thermal Zine Studio frames a bright white receipt in a lilac Windows 9.x–inspired editing window. The title rail carries the vaporwave sunset. Inside the window, the dot pattern defines the edge of the work surface and the paper shows exactly where the artwork begins.
+Thermal Zine Studio frames a bright white receipt in a lilac Windows 9.x–inspired editing window. A violet-to-rose grid with two pixel stars spans the title rail between the studio name and the file commands. Inside the window, the dot pattern defines the edge of the work surface and the paper shows exactly where the artwork begins.
 
 - Square beveled commands and recessed fields.
 - A dark proof mat with numbered white folios.
@@ -68,7 +68,7 @@ Thermal Zine Studio frames a bright white receipt in a lilac Windows 9.x–inspi
 
 ## Colors
 
-The masthead runs from ink violet (#372651) to dusty rose (#8a456f). A static striped sun and two horizon lines run behind the project commands. The proof mat uses a fine dot at 12px intervals. Keep mint for the primary output command and distinguish the inspector groups with pale teal (#baded9) for Pages and lilac (#d8c3e4) for Images.
+The masthead runs from ink violet (#372651) to dusty rose (#8a456f). The grid uses fine rose rows and slanted mint columns. A larger warm star and a smaller mint star sit inside the grid, clear of the file controls. The proof mat uses a fine dot at 12px intervals. Keep mint for the primary output command and distinguish the inspector groups with pale teal (#baded9) for Pages and lilac (#d8c3e4) for Images.
 
 ## Typography
 
@@ -108,4 +108,4 @@ Tool pictograms use a 20px square grid and a folded concertina zine as the studi
 ### Don't
 
 - **Don't** use the pixel display face for editable text.
-- **Don't** include the sunset, mat, folio captions or other editor chrome in exported or printed artwork.
+- **Don't** include the star grid, mat, folio captions or other editor chrome in exported or printed artwork.

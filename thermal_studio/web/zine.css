@@ -71,22 +71,24 @@ a { color: #503072; text-underline-offset: 3px; }
 .mast-title a { color: #bff9e9; font-size: .85rem; }
 .project-files { position: relative; z-index: 1; gap: 5px; margin-left: auto; flex: none; }
 .project-files button { background-color: #e3d5eb; }
-.sunset {
-  position: absolute; z-index: -1; pointer-events: none; overflow: hidden;
-  inset: 0 0 0 47%;
-  background: repeating-linear-gradient(0deg,transparent 0 4px,#d884af29 4px 5px);
-  mask-image: linear-gradient(90deg,transparent,#000 28%);
+.title-grid {
+  position: relative; flex: 1 0 32px; align-self: stretch; overflow: hidden;
+  margin-block: -10px; pointer-events: none;
+  background-image: linear-gradient(0deg,#ffbfdf59 1px,transparent 1px),
+    linear-gradient(106deg,transparent 47%,#ace8ea60 48% 51%,transparent 52%),
+    linear-gradient(100deg,#473260,#74477d 64%,#9b527f);
+  background-size: 100% 10px, 25px 100%, 100% 100%;
+  mask-image: linear-gradient(90deg,transparent,#000 15%,#000 90%,transparent);
 }
-.sunset::before {
-  content: ""; position: absolute; bottom: -13px; right: clamp(300px,23vw,365px); width: 76px; height: 76px;
-  border-radius: 50%; background: linear-gradient(#ffe9ac,#f6a9bf 57%,#ff8fab);
-  mask-image: linear-gradient(to bottom,#000 0 43%,transparent 43% 46%,#000 46% 52%,transparent 52% 56%,
-    #000 56% 61%,transparent 61% 66%,#000 66% 71%,transparent 71% 78%,#000 78% 82%,transparent 82%);
+.title-grid::before, .title-grid::after {
+  content: ""; position: absolute; width: 18px; aspect-ratio: 1;
+  top: 18%; left: 55%; background: #ffe6b6;
+  clip-path: polygon(44% 0,56% 0,56% 23%,67% 23%,67% 34%,78% 34%,78% 44%,
+    100% 44%,100% 56%,78% 56%,78% 67%,67% 67%,67% 78%,56% 78%,56% 100%,
+    44% 100%,44% 78%,34% 78%,34% 67%,23% 67%,23% 56%,0 56%,0 44%,23% 44%,
+    23% 34%,34% 34%,34% 23%,44% 23%);
 }
-.sunset::after {
-  content: ""; position: absolute; bottom: 5px; left: 0; right: 0; height: 1px;
-  background: #f8b6d2; box-shadow: 0 3px #d98ab4;
-}
+.title-grid::after { left: 78%; top: 63%; width: 10px; background: #b4f8e9; }
 .studio-mark, :is(#open-project,#save-project,.proof-title,.group-title h2,#save-png,
   #open-queue,#add-to-queue,#print,#print-queue,#queue-title)::before {
   content: ""; display: inline-block; flex: none; width: 20px; height: 20px;
@@ -230,17 +232,15 @@ body:has(#viewport[aria-busy=true]) #status::before { background: #f6c574; borde
   .proof-title { font-size: 0; }
   .proof-title::before { margin: 0; }
 }
-@media (min-width: 721px) and (max-width: 790px) {
-  .sunset::before { display: none; }
-}
 @media (max-width: 720px) {
   .masthead { padding: 3px 6px; gap: 6px; }
   h1 { font-size: 18px; }
   .studio-mark { width: 20px; height: 20px; background-size: 220px 20px; }
   .mast-title { gap: 4px; }
   .mast-title a { font-size: .75rem; }
-  .sunset { left: 50%; }
-  .sunset::before { right: 104px; width: 50px; height: 50px; bottom: -4px; }
+  .title-grid { flex-basis: 23px; margin-block: -3px; background-size: 100% 7px, 14px 100%, 100% 100%; }
+  .title-grid::before { left: 24%; top: 22%; width: 10px; }
+  .title-grid::after { left: 62%; top: 62%; width: 6px; }
   .project-files { gap: 3px; }
   .project-files button { position: relative; width: 44px; height: 44px; padding: 0; }
   .project-files button::before { margin: 0; }
@@ -264,10 +264,6 @@ body:has(#viewport[aria-busy=true]) #status::before { background: #f6c574; borde
   #status { min-height: 28px; font-size: 12px; }
   #open-queue { margin-left: auto; padding-inline: 6px; }
   .queue-bottom { align-items: end; }
-}
-@media (max-width: 520px) {
-  .sunset::before { display: none; }
-  .sunset { inset-inline-start: 67%; }
 }
 @media (max-width: 370px) {
   h1 { font-size: 16px; }
