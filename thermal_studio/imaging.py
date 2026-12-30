@@ -2,6 +2,8 @@
 
 import math
 from dataclasses import dataclass
+from itertools import accumulate
+from operator import sub
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageOps, UnidentifiedImageError
@@ -12,6 +14,7 @@ HEAD_DOTS = 512
 MAX_HEIGHT = round(2000 * DPI / 25.4)
 MAX_SOURCE_PIXELS = 64_000_000
 INPUT_FORMATS = ("PNG", "JPEG", "WEBP", "BMP", "TIFF", "GIF", "AVIF")
+MODE_NAMES = ("photo", "ordered", "threshold", "sauvola")
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,49 @@ def _ordered(grey: Image.Image) -> Image.Image:
     tiles = strip * (grey.height // 4) + b"".join(rows[:grey.height % 4])
     thresholds = Image.frombytes("L", grey.size, tiles)
     return ImageChops.subtract(grey, thresholds).point([0] + [255] * 255, "1")
+
+
+def _sauvola(grey: Image.Image) -> Image.Image:
+    """Threshold each dot against the mean and deviation in its 31-dot neighborhood."""
+    width, height = grey.size
+    radius = 15
+    window = 2 * radius + 1
+    area = window * window
+    pixels = grey.tobytes()
+
+    def row(y):
+        offset = min(max(y, 0), height - 1) * width
+        return pixels[offset:offset + width]
+
+    def horizontal_sums(columns):
+        padded = [columns[0]] * radius + columns + [columns[-1]] * radius
+        prefix = list(accumulate(padded, initial=0))
+        return map(sub, prefix[window:], prefix)
+
+    # Slide column sums down the image. Replicate the nearest edge pixels where
+    # the neighborhood extends beyond the panel.
+    sums = [0] * width
+    squares = [0] * width
+    for y in range(-radius, radius + 1):
+        for x, value in enumerate(row(y)):
+            sums[x] += value
+            squares[x] += value * value
+
+    result = bytearray(len(pixels))
+    for y in range(height):
+        neighborhoods = zip(row(y), horizontal_sums(sums), horizontal_sums(squares))
+        for x, (value, total, total_squared) in enumerate(neighborhoods):
+            mean = total / area
+            deviation = math.sqrt(total_squared * area - total * total) / area
+            threshold = mean * (1 + 0.2 * (deviation / 128 - 1))
+            # A uniformly black neighborhood has threshold zero. Keep solid ink black.
+            if value and value >= threshold:
+                result[y * width + x] = 255
+        leaving, entering = row(y - radius), row(y + radius + 1)
+        for x, (old, new) in enumerate(zip(leaving, entering)):
+            sums[x] += new - old
+            squares[x] += new * new - old * old
+    return Image.frombytes("L", grey.size, bytes(result)).convert("1", dither=Image.Dither.NONE)
 
 
 def _tones(grey: Image.Image, settings: Settings) -> Image.Image:
@@ -167,14 +213,16 @@ def _halftone(grey: Image.Image, settings: Settings) -> Image.Image:
     ):
         if not isinstance(value, (int, float)) or not math.isfinite(value) or not low <= value <= high:
             raise ValueError(f"{label} must be between {low} and {high}.")
-    if settings.mode not in ("photo", "ordered", "threshold"):
-        raise ValueError("Choose photo, ordered or threshold rendering.")
+    if settings.mode not in MODE_NAMES:
+        raise ValueError("Choose photo, ordered, threshold or shaded document rendering.")
 
     grey = _tones(grey, settings)
     if settings.mode == "photo":
         return grey.convert("1", dither=Image.Dither.FLOYDSTEINBERG)
     if settings.mode == "ordered":
         return _ordered(grey)
+    if settings.mode == "sauvola":
+        return _sauvola(grey)
     return grey.point(lambda value: 0 if value < settings.threshold else 255, "1")
 
 

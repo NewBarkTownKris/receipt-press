@@ -15,6 +15,8 @@ const frames = {
   "frame-06": {name: "Retarder operator", item: "2017839404"},
 };
 const toneDefaults = {mode: "photo", darkness: 0, contrast: 100, threshold: 128, invert: false, auto_levels: true};
+const shadedDocumentTones = {auto_levels: false, darkness: 0, contrast: 100};
+const toneModes = new Set(Array.from(el("mode").options, option => option.value));
 const centered = {x: 50, y: 50, rotation: 0};
 const ranges = {darkness: [-100, 100], contrast: [50, 200], threshold: [0, 255]};
 const invalidLabelCharacters = /[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]/gu;
@@ -444,8 +446,9 @@ function validateProject(candidate) {
     }
     if (!p.settings || typeof p.settings !== "object" || Array.isArray(p.settings) ||
         Object.keys(p.settings).some(key => !Object.hasOwn(toneDefaults, key))) fail("Invalid panel tone settings.");
-    const settings = {...toneDefaults, ...p.settings};
-    if (!["photo","ordered","threshold"].includes(settings.mode) ||
+    const defaults = p.settings.mode === "sauvola" ? {...toneDefaults, ...shadedDocumentTones} : toneDefaults;
+    const settings = {...defaults, ...p.settings};
+    if (!toneModes.has(settings.mode) ||
         typeof settings.invert !== "boolean" || typeof settings.auto_levels !== "boolean") fail("Invalid panel tone settings.");
     for (const [key,[min,max]] of Object.entries(ranges)) {
       if (!Number.isInteger(settings[key]) || settings[key] < min || settings[key] > max) fail("Invalid " + key + " setting.");
@@ -505,12 +508,25 @@ function readDataURL(blob) {
     reader.readAsDataURL(blob);
   });
 }
-async function encodePhoto(file) {
+async function canEmbedOriginalPNG(file) {
+  if (file.size < 24 || file.size > MiB) return false;
+  // Read the PNG signature and IHDR dimensions regardless of the file picker's MIME type.
+  const header = new DataView(await file.slice(0, 24).arrayBuffer());
+  return header.getUint32(0) === 0x89504e47 && header.getUint32(4) === 0x0d0a1a0a &&
+    header.getUint32(8) === 13 && header.getUint32(12) === 0x49484452 &&
+    header.getUint32(16) * header.getUint32(20) <= 4_000_000;
+}
+async function encodePhoto(file, entries, remainingBytes) {
   if (file.size > 32 * MiB) fail("Choose an image of 32 MiB or smaller.");
+  const originalPNG = await canEmbedOriginalPNG(file);
+  const source = await readDataURL(originalPNG ? file.slice(0, file.size, "image/png") : file);
   const image = new Image();
-  image.src = await readDataURL(file);
+  image.src = source;
   try { await image.decode(); } catch { fail("Choose a PNG, JPEG, WebP or another browser-readable photo."); }
   if (image.naturalWidth * image.naturalHeight > 64e6) fail("Choose an image of 64 megapixels or smaller.");
+  if (originalPNG && (file.size <= remainingBytes || entries.some(([,url]) => url === source))) {
+    return source;
+  }
   const canvas = document.createElement("canvas");
   // Use a transparency-capable encoder for artwork, preserving transparent paper.
   const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
@@ -534,11 +550,12 @@ async function upload(file) {
   // Disable output actions while preparing a replacement, including on failure.
   status("Preparing image…");
   try {
-    const url = await encodePhoto(file);
     const entries = Object.entries(project.assets);
+    const remainingBytes = entries.reduce((remaining,[,value]) => remaining - dataSize(value), 8 * MiB);
+    const url = await encodePhoto(file, entries, remainingBytes);
     let key = entries.find(([,value]) => value === url)?.[0];
     if (!key) {
-      if (entries.length >= 32 || entries.reduce((sum,[,value]) => sum + dataSize(value), dataSize(url)) > 8 * MiB) {
+      if (entries.length >= 32 || dataSize(url) > remainingBytes) {
         fail("The project is full. Remove unused uploads or use a smaller image.");
       }
       const stem = filename(file.name.replace(/\.[^.]*$/, "")).slice(0, 46);
@@ -617,7 +634,13 @@ for (const [id,key] of [["focus-x","x"],["focus-y","y"],["panel-rotation","rotat
     edited();
   };
 }
-el("mode").onchange = () => { panel().settings.mode = el("mode").value; showValues(); edited(); };
+el("mode").onchange = () => {
+  const settings = panel().settings;
+  settings.mode = el("mode").value;
+  if (settings.mode === "sauvola") Object.assign(settings, shadedDocumentTones);
+  showPanel();
+  edited();
+};
 el("auto").onchange = () => { panel().settings.auto_levels = el("auto").checked; edited(); };
 el("invert").onchange = () => { panel().settings.invert = el("invert").checked; edited(); };
 for (const key of Object.keys(ranges)) {

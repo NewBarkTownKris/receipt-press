@@ -97,6 +97,11 @@ class ZineTests(unittest.TestCase):
         diff = ImageChops.difference(before, after).getbbox()
         self.assertIsNotNone(diff)
         self.assertTrue(left <= diff[0] < diff[2] <= right and top <= diff[1] < diff[3] <= bottom)
+        panel["settings"]["mode"] = "sauvola"
+        shaded_document = render_project(project, resolve)
+        diff = ImageChops.difference(shaded_document, after).getbbox()
+        self.assertIsNotNone(diff)
+        self.assertTrue(left <= diff[0] < diff[2] <= right and top <= diff[1] < diff[3] <= bottom)
 
     def test_framing_turns_then_crops_one_panel_before_screening(self):
         left, top, right, bottom = PANEL_BOXES["contact-sheet"][0]

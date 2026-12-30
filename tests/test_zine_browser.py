@@ -132,7 +132,13 @@ class ZineBrowserTests(unittest.TestCase):
         from playwright.sync_api import expect, sync_playwright
 
         image_data = io.BytesIO()
-        Image.linear_gradient("L").save(image_data, "PNG")
+        # A narrow scan can exceed the canvas downscaling width while still
+        # fitting comfortably inside the project's file and pixel budgets.
+        Image.linear_gradient("L").resize((256, 2048)).save(image_data, "PNG")
+        expected_asset = "data:image/png;base64," + base64.b64encode(image_data.getvalue()).decode("ascii")
+        oversized = io.BytesIO()
+        Image.linear_gradient("L").resize((640, 576)).convert("RGB").save(oversized, "PNG", compress_level=0)
+        self.assertGreater(len(oversized.getvalue()), 1024 * 1024)
         with sync_playwright() as playwright, tempfile.TemporaryDirectory() as tmp:
             browser = playwright.chromium.launch(executable_path=os.getenv("RECEIPT_PRESS_TEST_CHROMIUM"))
             for width, height in ((1280, 850), (320, 640)):
@@ -183,9 +189,24 @@ class ZineBrowserTests(unittest.TestCase):
                     page.locator("#reset-label-header_right").click()
                     expect(page.locator("#label-header_right")).to_have_value("{folio}")
                     panel = page.locator("#panel-select")
-                    panel.select_option(index=1)
                     page.locator("#panel-file").set_input_files({
-                        "name": "sample.png", "mimeType": "image/png", "buffer": image_data.getvalue(),
+                        "name": "oversized.png", "mimeType": "image/png", "buffer": oversized.getvalue(),
+                    })
+                    expect(page.locator("#asset")).to_have_value("upload-oversized")
+                    mode = page.locator("#mode")
+                    mode.select_option(label="Shaded document")
+                    expect(mode).to_have_value("sauvola")
+                    expect(page.locator("#threshold-control")).to_be_hidden()
+                    expect(page.locator("#auto")).not_to_be_checked()
+                    expect(page.locator("#darkness")).to_have_value("0")
+                    expect(page.locator("#contrast")).to_have_value("100")
+                    # A panel can fine-tune the preset without losing the edit on reopen.
+                    page.locator("#darkness").focus()
+                    page.locator("#darkness").press("ArrowRight")
+                    panel.select_option(index=1)
+                    expect(mode).to_have_value("ordered")
+                    page.locator("#panel-file").set_input_files({
+                        "name": "sample.png", "mimeType": "application/octet-stream", "buffer": image_data.getvalue(),
                     })
                     expect(page.locator("#asset option:checked")).to_have_attribute("value", re.compile("^upload-"))
                     expect(page.locator("#plate-credit")).to_be_hidden()
@@ -201,6 +222,7 @@ class ZineBrowserTests(unittest.TestCase):
                     page.locator("#focus-y").focus()
                     page.locator("#focus-y").press("End")
                     panel.select_option(index=0)
+                    expect(mode).to_have_value("sauvola")
                     self.assertNotEqual(page.locator("#caption").input_value(), "Hand-coated sample")
                     expect(page.locator("#panel-rotation")).to_have_value("0")
                     expect(page.locator("#focus-x")).to_have_value("50")
@@ -239,8 +261,15 @@ class ZineBrowserTests(unittest.TestCase):
                     self.assertEqual([p["title"] for p in project["pages"]], ["Object file", "Night inventory"])
                     self.assertEqual(project["pages"][1]["labels"], {"header_left": "Back room archive", "footer_left": ""})
                     self.assertEqual(project["pages"][0]["labels"]["header_left"], "NIGHT SHIFT PRESS")
+                    preset = project["pages"][1]["panels"][0]["settings"]
+                    self.assertEqual((preset["mode"], preset["darkness"], preset["invert"]),
+                                     ("sauvola", 1, True))
                     saved_panel = project["pages"][1]["panels"][1]
-                    self.assertIn(saved_panel["asset"], project["assets"])
+                    self.assertEqual(project["assets"][saved_panel["asset"]], expected_asset)
+                    compact = base64.b64decode(project["assets"]["upload-oversized"].split(",", 1)[1], validate=True)
+                    self.assertLessEqual(len(compact), 1024 * 1024)
+                    with Image.open(io.BytesIO(compact)) as decoded:
+                        decoded.load()
                     self.assertEqual(saved_panel["framing"], {"x": 0, "y": 100, "rotation": 90})
                     self.assertEqual((saved_panel["settings"]["mode"], saved_panel["settings"]["threshold"]),
                                      ("threshold", 1))
@@ -259,6 +288,8 @@ class ZineBrowserTests(unittest.TestCase):
                     page.locator("#project-file").set_input_files(str(project_file))
                     expect(page.locator("#page-select option")).to_have_count(2)
                     page.locator("#page-select").select_option(index=1)
+                    expect(mode).to_have_value("sauvola")
+                    expect(page.locator("#darkness")).to_have_value("1")
                     page.locator("#page-labels summary").click()
                     expect(header).to_have_value("Back room archive")
                     expect(footer).to_have_value("")
@@ -272,6 +303,10 @@ class ZineBrowserTests(unittest.TestCase):
                     expect(page.locator("#focus-x")).to_have_value("0")
                     expect(page.locator("#focus-y")).to_have_value("100")
                     expect(save_png).to_be_enabled()
+                    with page.expect_download() as resaved:
+                        page.locator("#save-project").click()
+                    reopened = json.loads(Path(resaved.value.path()).read_text())
+                    self.assertEqual(reopened["assets"], project["assets"])
             browser.close()
 
     @unittest.skipUnless(os.getenv("THERMAL_ZINE_TEST_URL"), "Set THERMAL_ZINE_TEST_URL to a standalone server.")

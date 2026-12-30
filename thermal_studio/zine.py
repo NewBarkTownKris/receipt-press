@@ -9,7 +9,7 @@ import zlib
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .imaging import DPI, HEAD_DOTS, MAX_HEIGHT, Settings, render_panel
+from .imaging import DPI, HEAD_DOTS, MAX_HEIGHT, MODE_NAMES, Settings, render_panel
 from .bitmap import prepare_receipt
 
 
@@ -27,7 +27,6 @@ PANEL_BOXES = {
     "collectible-receipt": [(50, 135, 462, 420)],
 }
 SETTING_LIMITS = {"darkness": (-100, 100), "contrast": (50, 200), "threshold": (0, 255)}
-MODE_NAMES = ("photo", "ordered", "threshold")
 
 
 def _field(label, default, max_length):
@@ -134,7 +133,7 @@ def validate_page(page):
         if not isinstance(settings, dict) or settings.keys() - allowed:
             raise ValueError("Unexpected panel settings.")
         if settings.get("mode", "photo") not in MODE_NAMES:
-            raise ValueError("Choose photo, ordered or threshold for each image.")
+            raise ValueError("Choose a supported halftone for each image.")
         for name in ("auto_levels", "invert"):
             if name in settings and type(settings[name]) is not bool:
                 raise ValueError(f"{name} must be true or false.")
@@ -255,8 +254,10 @@ class _Page:
         panel = self.data["panels"][index]
         left, top, right, bottom = PANEL_BOXES[self.data["template"]][index]
         image = self.load_asset(panel["asset"])
-        dots = render_panel(image, (right - left, bottom - top), Settings(**panel["settings"]),
-                            **panel.get("framing", {}))
+        tones = panel["settings"]
+        defaults = {"auto_levels": False} if tones.get("mode") == "sauvola" else {}
+        settings = Settings(**(defaults | tones))
+        dots = render_panel(image, (right - left, bottom - top), settings, **panel.get("framing", {}))
         self.image.paste(dots, (left, top))
 
     def caption(self, index, box, **style):

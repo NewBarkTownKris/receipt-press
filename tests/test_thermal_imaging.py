@@ -1,18 +1,56 @@
 import math
+import random
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 try:
-    from PIL import Image, ImageOps
+    from PIL import Image, ImageDraw, ImageOps
 except ModuleNotFoundError:
     raise unittest.SkipTest("Receipt Press image tests require the desktop Pillow installation.")
 
-from thermal_studio.imaging import HEAD_DOTS, Settings, load_image, original_on_paper, render
+from thermal_studio.imaging import HEAD_DOTS, Settings, load_image, original_on_paper, render, render_panel
 
 
 class ImagePreparationTests(unittest.TestCase):
+    def test_sauvola_matches_local_statistics_at_edges_and_inside(self):
+        rng = random.Random(180)
+        for width, height in ((5, 3), (39, 35)):
+            with self.subTest(size=(width, height)):
+                source = Image.frombytes("L", (width, height), rng.randbytes(width * height))
+                pixels = source.load()
+                result = render_panel(source, source.size, Settings(mode="sauvola", auto_levels=False))
+                self.assertEqual((result.mode, result.size), ("1", source.size))
+                for y in range(height):
+                    rows = [min(max(row, 0), height - 1) for row in range(y - 15, y + 16)]
+                    for x in range(width):
+                        cols = [min(max(col, 0), width - 1) for col in range(x - 15, x + 16)]
+                        values = [pixels[col, row] for row in rows for col in cols]
+                        mean = sum(values) / len(values)
+                        deviation = math.sqrt(sum((v - mean) ** 2 for v in values) / len(values))
+                        threshold = mean * (1 + 0.2 * (deviation / 128 - 1))
+                        ink = pixels[x, y] == 0 or pixels[x, y] < threshold
+                        self.assertEqual(bool(result.getpixel((x, y))), not ink, (x, y))
+
+    def test_sauvola_recovers_the_same_marks_across_a_shaded_document(self):
+        marks = Image.new("1", (160, 40), 255)
+        draw = ImageDraw.Draw(marks)
+        for x in (4, 60, 116):
+            draw.text((x, 5), "No. 8", fill=0)
+        draw.line((4, 28, 155, 28), fill=0)
+        shaded = Image.new("L", marks.size)
+        for x in range(marks.width):
+            paper = 80 + x
+            for y in range(marks.height):
+                shaded.putpixel((x, y), paper if marks.getpixel((x, y)) else paper // 2)
+        result = render_panel(shaded, shaded.size, Settings(mode="sauvola", auto_levels=False))
+        self.assertEqual(result.tobytes(), marks.tobytes())
+        for level in (0, 255):
+            solid = Image.new("L", (64, 64), level)
+            dots = render_panel(solid, solid.size, Settings(mode="sauvola", auto_levels=False))
+            self.assertEqual(dots.getextrema(), (level, level))
+
     def test_scaling_preserves_aspect_and_centers_ink_on_head(self):
         source = Image.new("RGB", (128, 64), "black")
         raster = render(source, Settings(scale_percent=50))
