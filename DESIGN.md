@@ -72,7 +72,7 @@ The masthead runs from ink violet (#372651) to dusty rose (#8a456f). The grid us
 
 ## Typography
 
-Silkscreen sets the studio name at 26px, falling to 18px on phones and 16px at 370px and below. Tahoma and its local fallbacks carry controls and body copy. Inspector section headings use 15px bold. The proof strip and folio numbers use 12px monospace on desktop. The artwork has its own bundled print faces.
+Silkscreen sets the studio name at 26px on wide displays, 20px on compact desktops, 18px on phones and 16px at 440px and below. Tahoma and its local fallbacks carry controls and body copy. Inspector section headings use 15px bold. The proof strip and folio numbers use 12px monospace on desktop. The artwork has its own bundled print faces.
 
 The bundled regular Silkscreen webfont credits original designer Jason Kottke and the Silkscreen Project Authors. It ships under the SIL Open Font License 1.1. [Font project](https://github.com/googlefonts/silkscreen) · [Bundled license](thermal_studio/web/zine-silkscreen-LICENSE.txt)
 
