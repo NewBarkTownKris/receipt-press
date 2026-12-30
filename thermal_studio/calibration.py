@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .imaging import DPI, HEAD_DOTS, Settings, load_image, render
-from .printer import prepare_receipt
+from .bitmap import prepare_receipt
 from .tone_strip import tone_strip
 
 

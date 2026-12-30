@@ -1,0 +1,141 @@
+"""Check a built Thermal Zine Studio executable in an isolated desktop profile.
+
+Run with Python, Pillow and Playwright installed; Qt supplies the browser.
+"""
+
+import argparse
+import base64
+import io
+import json
+import os
+import socket
+import subprocess
+import tempfile
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import urlopen
+
+
+@contextmanager
+def desktop(command, profile):
+    # Qt accepts a host and port for DevTools. Expose it only to the local test.
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    env = {
+        **os.environ,
+        "THERMAL_ZINE_STUDIO_DATA_DIR": str(profile),
+        "QTWEBENGINE_REMOTE_DEBUGGING": f"127.0.0.1:{port}",
+    }
+    endpoint = f"http://127.0.0.1:{port}"
+    with subprocess.Popen(command, cwd=profile, env=env) as process:
+        try:
+            deadline = time.monotonic() + 90
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    raise RuntimeError(f"Desktop exited during startup with code {process.returncode}")
+                try:
+                    with urlopen(endpoint + "/json/list", timeout=1) as response:
+                        if any(target.get("type") == "page" for target in json.load(response)):
+                            break
+                except OSError:
+                    pass
+                time.sleep(0.15)
+            else:
+                raise TimeoutError("The desktop window did not become available")
+            yield endpoint
+        finally:
+            if process.poll() is None:
+                if os.name == "nt":
+                    # Without /F, taskkill posts WM_CLOSE to our specific GUI process.
+                    subprocess.run(["taskkill", "/PID", str(process.pid), "/T"], check=False, timeout=10)
+                else:
+                    process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+
+
+def inspect_studio(page):
+    from PIL import Image
+    from playwright.sync_api import expect
+
+    local_url = urlsplit(page.url)
+    assert local_url.scheme == "http" and local_url.hostname == "127.0.0.1", page.url
+    unexpected = []
+
+    def local_only(route):
+        req_url = urlsplit(route.request.url)
+        if req_url.scheme in {"http", "https"} and (
+            req_url.netloc != local_url.netloc or req_url.path == "/api/print"
+        ):
+            unexpected.append(route.request.url)
+            route.abort()
+        else:
+            route.continue_()
+
+    page.route("**/*", local_only)
+    page.reload()
+    add = page.locator("#add-to-queue")
+    expect(page).to_have_title("Thermal Zine Studio")
+    expect(add).to_be_enabled(timeout=30_000)
+    expect(page.locator("#print")).to_be_hidden()
+    templates = page.locator("#template")
+    choices = templates.locator("option").evaluate_all("options => options.map(o => o.value)")
+    assert set(choices) == {
+        "photographic-essay", "negative-collage", "experimental-typography",
+        "contact-sheet", "collectible-receipt",
+    }
+    for choice in choices:
+        templates.select_option(choice)
+        expect(add).to_be_enabled()
+        expect(page.locator("#proof-image")).to_have_js_property("naturalWidth", 512)
+
+    # Capture the same finished PNG the native Save dialog receives, without choosing a user file.
+    page.evaluate("""document.addEventListener('click', async event => {
+        const anchor = event.target.closest('a[download]');
+        if (!anchor) return;
+        event.preventDefault();
+        const blob = await (await fetch(anchor.href)).blob();
+        const reader = new FileReader();
+        reader.onload = () => { window.smokePNG = reader.result; };
+        reader.readAsDataURL(blob);
+    });""")
+    page.locator("#save-png").click()
+    page.wait_for_function("Boolean(window.smokePNG)")
+    png = base64.b64decode(page.evaluate("window.smokePNG").split(",", 1)[1], validate=True)
+    with Image.open(io.BytesIO(png)) as image:
+        assert image.format == "PNG" and image.mode == "1" and image.size == (512, 720)
+        assert len(image.getcolors()) == 2
+
+    add.click()
+    expect(page.locator("#queue-count")).to_have_text("1")
+    page.reload()
+    page.locator("#open-queue").click()
+    expect(page.locator("#print-queue")).to_be_enabled()
+    thumbnail = page.locator("#queue-list li img").get_attribute("src")
+    assert base64.b64decode(thumbnail.split(",", 1)[1], validate=True) == png
+    assert not unexpected, unexpected
+
+
+def main():
+    from playwright.sync_api import sync_playwright
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("executable", type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        profile = Path(tmp).resolve()
+        with desktop([str(args.executable.resolve(strict=True))], profile) as endpoint, sync_playwright() as playwright:
+            browser = playwright.chromium.connect_over_cdp(endpoint, no_defaults=True)
+            page = browser.contexts[0].pages[0]
+            page.wait_for_url("http://127.0.0.1:*/**")
+            inspect_studio(page)
+    print("Desktop smoke passed: five local templates, one-bit PNG export and persistent queue.")
+
+
+if __name__ == "__main__":
+    main()

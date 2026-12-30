@@ -46,7 +46,9 @@ function updateActions() {
   el("save-project").disabled = !project || busy;
   el("controls").disabled = !project || busy;
   el("scope").disabled = !project || busy;
-  el("print").disabled = !proof || !session?.printer_name || busy;
+  el("print").disabled = !proof || session?.standalone_zine || !session?.printer_name || busy;
+  el("add-to-queue").disabled = !proof || !session?.standalone_zine || busy;
+  el("open-queue").disabled = busy;
   el("save-png").disabled = !proof || busy;
   el("print").textContent = printIntent ? "Retry print" : printed ? "Print again" : isStrip() ? "Print zine" : "Print page";
   if (!project) return;
@@ -203,6 +205,11 @@ async function responseOf(response) {
 async function getSession() {
   session = await (await responseOf(await fetch("/api/session", {cache: "no-store"}))).json();
   el("receipt-press-link").hidden = session.standalone_zine;
+  el("print").hidden = session.standalone_zine;
+  el("save-png").textContent = session.standalone_zine ? "Export PNG" : "Save PNG";
+  el("add-to-queue").hidden = !session.standalone_zine;
+  el("open-queue").hidden = !session.standalone_zine;
+  if (session.standalone_zine) printQueue.start();
 }
 async function post(path, data) {
   return (await responseOf(await fetch(path, {
@@ -241,7 +248,8 @@ async function renderLatest() {
       "Page " + (pageIndex + 1) + " / " + project.pages.length;
     el("dimensions").textContent = result.width + " × " + result.height + " dots · " +
       (result.height * 25.4 / 180).toFixed(1) + " mm";
-    status(session.printer_name ? "Ready · " + session.printer_name : "Ready to save · Printer unconfigured");
+    if (session.standalone_zine) status("Ready");
+    else status(session.printer_name ? "Ready · " + session.printer_name : "Ready to save · Printer unconfigured");
   } catch (error) {
     if (ticket !== version) return;
     el("paper").hidden = true;
@@ -287,17 +295,24 @@ function download(blob, name) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-async function savePNG() {
+async function outputPNG(queue = false) {
   if (!proof || busy) return;
+  if (queue && !session?.standalone_zine) return;
   const current = proof;
-  const name = isStrip() ? filename(project.pages[0].title) + "-strip" : filename(page().title) + "-p" + pad(pageIndex + 1);
+  const title = isStrip() ? project.pages[0].title : page().title;
+  const scope = isStrip() ? "Whole zine · " + project.pages.length + (project.pages.length === 1 ? " page" : " pages") : "Page " + (pageIndex + 1);
+  const name = filename(title) + (isStrip() ? "-strip" : "-p" + pad(pageIndex + 1)) + ".png";
   busy = true;
   updateActions();
   try {
     const blob = await (await responseOf(await fetch(current.download_url, {cache: "no-store"}))).blob();
-    if (current === proof) {
-      download(blob, name + ".png");
-      status("Saved " + name + ".png");
+    if (current !== proof) return;
+    if (queue) {
+      await printQueue.add({title: title || "Untitled zine", scope, png: await readDataURL(blob)});
+      status("Added to print queue");
+    } else {
+      download(blob, name);
+      status("Saved " + name);
     }
   } catch (error) {
     if (error.status === 409 || error.status === 401) { proof = null; el("retry").hidden = false; }
@@ -305,7 +320,7 @@ async function savePNG() {
   } finally { busy = false; updateActions(); }
 }
 async function printProof() {
-  if (!proof || !session.printer_name || busy) return;
+  if (!proof || session.standalone_zine || !session.printer_name || busy) return;
   if (!printIntent) {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     printIntent = {proof_id: proof.proof_id, request_id: Array.from(bytes, x => x.toString(16).padStart(2, "0")).join("")};
@@ -566,7 +581,8 @@ el("save-project").onclick = () => {
   dirty = false;
   status("Saved " + name);
 };
-el("save-png").onclick = savePNG;
+el("save-png").onclick = () => outputPNG();
+el("add-to-queue").onclick = () => outputPNG(true);
 el("print").onclick = event => { if (event.detail < 2) void printProof(); };
 el("zoom").onchange = fitPreview;
 el("scope").onchange = invalidate;

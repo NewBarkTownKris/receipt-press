@@ -8,5 +8,7 @@
 !thermal_studio/zine_assets/*.jpg
 !thermal_studio/zine_templates/
 !thermal_studio/zine_templates/*.json
+!thermal_studio/zine_fonts/
+!thermal_studio/zine_fonts/*
 **/__pycache__
 **/*.pyc

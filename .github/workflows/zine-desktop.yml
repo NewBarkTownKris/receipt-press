@@ -1,0 +1,55 @@
+name: Thermal Zine Studio desktop
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x86_64
+            runner: windows-2022
+          - target: macos-arm64
+            runner: macos-15
+          - target: macos-x86_64
+            runner: macos-15-intel
+          - target: linux-x86_64
+            runner: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: packaging/desktop-requirements.txt
+      - name: Install desktop build dependencies
+        run: python -m pip install --only-binary=:all: -r packaging/desktop-requirements.txt playwright==1.66.1
+      - name: Install Linux desktop libraries and virtual display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libegl1 libgl1 libasound2 libnss3 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 xvfb xauth
+      - name: Freeze the native app
+        run: python -m PyInstaller --noconfirm packaging/zine-desktop.spec
+      - name: Archive and exercise the extracted download
+        if: runner.os != 'Linux'
+        run: python packaging/archive_desktop.py --smoke-test
+      - name: Archive and exercise the extracted Linux download
+        if: runner.os == 'Linux'
+        env:
+          QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu
+        run: xvfb-run -a python packaging/archive_desktop.py --smoke-test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: thermal-zine-studio-${{ matrix.target }}
+          path: dist/release/*-${{ matrix.target }}.*
+          compression-level: 0
+          if-no-files-found: error

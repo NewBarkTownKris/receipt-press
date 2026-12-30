@@ -1,5 +1,6 @@
 """Exercise multi-page zine authoring on desktop and mobile against a test server."""
 
+import base64
 import io
 import json
 import os
@@ -44,8 +45,22 @@ class ZineBrowserTests(unittest.TestCase):
                     parent_link = page.get_by_role("link", name="Receipt Press image editor")
                     if standalone:
                         expect(parent_link).to_have_count(0)
+                        expect(save_png).to_have_text("Export PNG")
+                        expect(page.locator("#print")).to_be_hidden()
+                        expect(page.locator("#add-to-queue")).to_be_enabled()
                     else:
                         expect(parent_link).to_be_visible()
+                        expect(page.locator("#add-to-queue")).to_be_hidden()
+                        # The integrated editor still submits its current proof through its
+                        # configured server. Intercept the request before it leaves Chromium.
+                        def simulate_queue(route):
+                            route.fulfill(json={"job_id": "offline-1"})
+
+                        context.route("**/api/print", simulate_queue)
+                        with page.expect_request("**/api/print") as submission:
+                            page.locator("#print").click()
+                        self.assertIn("proof_id", submission.value.post_data_json)
+                        expect(page.locator("#status")).to_have_text("Queued · offline-1")
                     credit = page.get_by_role("link", name="Jack Delano, 1942 · Library of Congress")
                     expect(credit).to_have_attribute("href", "https://www.loc.gov/item/2017839423/")
                     self.assertEqual(page.locator("#template option").count(), 5)
@@ -150,4 +165,113 @@ class ZineBrowserTests(unittest.TestCase):
                     expect(page.locator("#focus-x")).to_have_value("0")
                     expect(page.locator("#focus-y")).to_have_value("100")
                     expect(save_png).to_be_enabled()
+            browser.close()
+
+    @unittest.skipUnless(os.getenv("THERMAL_ZINE_TEST_URL"), "Set THERMAL_ZINE_TEST_URL to a standalone server.")
+    def test_visitor_queue_retains_original_pages_and_prints_in_order(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=os.getenv("RECEIPT_PRESS_TEST_CHROMIUM"))
+            for width, height in ((1280, 850), (320, 640)):
+                with self.subTest(width=width), closing(browser.new_context(
+                    viewport={"width": width, "height": height}, is_mobile=width < 700, has_touch=width < 700
+                )) as context:
+                    server_prints = []
+
+                    def block_printer(route):
+                        server_prints.append(route.request.url)
+                        route.abort()
+
+                    context.route("**/api/print", block_printer)
+                    context.add_init_script("""window.print = () => {
+                        window.printedQueue = document.querySelector('#queue-print-pages').cloneNode(true);
+                    };""")
+                    page = context.new_page()
+                    page.on("dialog", lambda dialog: dialog.accept())
+                    page.goto(os.environ["THERMAL_ZINE_TEST_URL"])
+                    add = page.locator("#add-to-queue")
+                    count = page.locator("#queue-count")
+                    items = page.locator("#queue-list li")
+                    expect(add).to_be_enabled()
+
+                    expected_pngs = []
+                    for number in (1, 2):
+                        if number == 2:
+                            page.locator("#add-page").click()
+                            page.locator("#scope").select_option("strip")
+                        page.locator("#title").fill(f"Archive proof {number}")
+                        expect(add).to_be_enabled()
+                        image = page.locator("#proof-image")
+                        expect(image).to_have_js_property("naturalHeight", 720 * number)
+                        proof = context.request.get(image.evaluate("img => img.src"))
+                        self.assertTrue(proof.ok)
+                        expected_pngs.append(proof.body())
+                        add.click()
+                        expect(count).to_have_text(str(number))
+
+                    # A second visitor to the same server starts with their own empty queue.
+                    with closing(browser.new_context()) as other_visitor:
+                        other_page = other_visitor.new_page()
+                        other_page.goto(os.environ["THERMAL_ZINE_TEST_URL"])
+                        other_page.locator("#open-queue").click()
+                        expect(other_page.locator("#queue-message")).to_have_text("Your print queue is empty.")
+                        expect(other_page.locator("#print-queue")).to_be_disabled()
+
+                    page.locator("#title").fill("Changed after both snapshots")
+                    expect(add).to_be_enabled()
+                    page.reload()
+                    expect(count).to_have_text("2")
+                    page.locator("#open-queue").click()
+                    expect(items).to_have_count(2)
+                    for index, png in enumerate(expected_pngs):
+                        thumbnail = items.nth(index).locator("img")
+                        encoded = thumbnail.get_attribute("src").split(",", 1)[1]
+                        self.assertEqual(base64.b64decode(encoded), png)
+                    self.assertTrue(page.evaluate("""() => {
+                        const dialog = document.querySelector('#queue-dialog');
+                        const print = document.querySelector('#print-queue').getBoundingClientRect();
+                        return document.documentElement.scrollWidth <= innerWidth + 1 &&
+                            dialog.scrollWidth <= dialog.clientWidth + 1 &&
+                            print.left >= 0 && print.right <= innerWidth + 1;
+                    }"""))
+
+                    # Inspect exactly what the dialog would print, with real print CSS applied.
+                    # Cloning the pages at window.print() keeps this independent of cleanup timing.
+                    page.locator("#print-queue").click()
+                    page.wait_for_function("Boolean(window.printedQueue)")
+                    page.emulate_media(media="print")
+                    expect(page.locator("html")).to_have_css("background-color", "rgb(255, 255, 255)")
+                    sheets = page.evaluate("""() => {
+                        const live = document.querySelector('#queue-print-pages');
+                        const snapshot = window.printedQueue;
+                        live.replaceWith(snapshot);
+                        const result = Array.from(snapshot.querySelectorAll('.print-page'), sheet => {
+                            const image = sheet.querySelector('img');
+                            const box = sheet.getBoundingClientRect();
+                            const imageBox = image.getBoundingClientRect();
+                            return [box.width, box.height, imageBox.y - box.y, image.src];
+                        });
+                        snapshot.replaceWith(live);
+                        return result;
+                    }""")
+                    page.emulate_media(media="screen")
+                    self.assertEqual(len(sheets), 3)
+                    for (w, h, offset, src), (png, page_offset) in zip(
+                        sheets, ((expected_pngs[0], 0), (expected_pngs[1], 0), (expected_pngs[1], 720)), strict=True
+                    ):
+                        self.assertAlmostEqual(w, 512 * 96 / 180, delta=0.1)
+                        self.assertAlmostEqual(h, 720 * 96 / 180, delta=0.1)
+                        self.assertAlmostEqual(offset, -page_offset * 96 / 180, delta=0.1)
+                        self.assertEqual(base64.b64decode(src.split(",", 1)[1]), png)
+
+                    expect(count).to_have_text("2")  # Opening or cancelling a print dialog keeps the jobs.
+                    items.first.get_by_role("button", name="Remove", exact=False).click()
+                    expect(items).to_have_count(1)
+                    remaining = items.first.locator("img").get_attribute("src")
+                    self.assertEqual(base64.b64decode(remaining.split(",", 1)[1]), expected_pngs[1])
+                    items.first.get_by_role("button", name="Remove", exact=False).click()
+                    expect(page.locator("#print-queue")).to_be_disabled()
+                    expect(count).to_have_text("0")
+                    self.assertFalse(server_prints)
             browser.close()

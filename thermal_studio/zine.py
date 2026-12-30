@@ -10,7 +10,7 @@ import zlib
 from PIL import Image, ImageDraw, ImageFont
 
 from .imaging import DPI, HEAD_DOTS, MAX_HEIGHT, Settings, render_panel
-from .printer import prepare_receipt
+from .bitmap import prepare_receipt
 
 
 PAGE_HEIGHT = 720
@@ -162,10 +162,7 @@ def validate_project(project):
 
 @lru_cache(maxsize=180)
 def _font(face, size):
-    try:
-        return ImageFont.truetype(f"DejaVu{face}.ttf", size)
-    except OSError:
-        return ImageFont.load_default(size=size)
+    return ImageFont.truetype(Path(__file__).with_name("zine_fonts") / f"DejaVu{face}.ttf", size)
 
 
 def _wrap(paragraphs, face, width):

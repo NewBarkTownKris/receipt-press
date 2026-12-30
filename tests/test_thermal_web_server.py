@@ -18,7 +18,7 @@ try:
 except ModuleNotFoundError:
     raise unittest.SkipTest("Receipt Press web tests require Pillow.")
 
-from thermal_studio import web_server as web
+from thermal_studio import printer, web_server as web
 from thermal_studio.imaging import Settings, original_on_paper, render
 from thermal_studio.printer import prepare_receipt
 
@@ -75,7 +75,7 @@ class WebWorkflowTests(unittest.TestCase):
         self.editor = web.Editor()
         self.addCleanup(self.editor.close)
         self.enterContext(patch.object(web.Handler, "log_message"))
-        self.enterContext(patch.object(web, "load_destination", return_value=SimpleNamespace(name="Test printer")))
+        self.enterContext(patch.object(printer, "load_destination", return_value=SimpleNamespace(name="Test printer")))
         self.server = SimpleNamespace(editor=self.editor, allowed_hosts={"receipt.local"}, standalone_zine=False)
         self.client = Client(self.server)
 
@@ -87,8 +87,9 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertIn(b"/studio.js", home)
         self.server.standalone_zine = True
         self.assertEqual(self.client.request("POST", "/api/zine/render", {})[0], 401)
-        with patch.object(web, "load_destination", side_effect=ValueError("No printer configured")):
+        with patch.object(printer, "load_destination", return_value=SimpleNamespace(name="Private printer")) as configured:
             standalone, _ = self.client.open()
+            configured.assert_not_called()
         self.assertTrue(standalone["standalone_zine"])
         self.assertIsNone(standalone["printer_name"])
         self.assertTrue(self.client.cookie.startswith("thermal_zine_session="))
@@ -108,6 +109,10 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertEqual(status, 200)
         with Image.open(io.BytesIO(exported)) as png:
             self.assertEqual((png.mode, png.size), ("1", (512, 720)))
+        with patch.object(printer, "print_receipt") as spool:
+            message = {"proof_id": proof["proof_id"], "request_id": "standalone-print"}
+            self.assertEqual(self.client.request("POST", "/api/print", message)[0], 404)
+            spool.assert_not_called()
 
     def sample_proof(self):
         self.client.open()
@@ -153,7 +158,7 @@ class WebWorkflowTests(unittest.TestCase):
             return "receipt-17"
 
         message = {"proof_id": proof["proof_id"], "request_id": "print-1"}
-        with patch.object(web, "print_receipt", side_effect=spool):
+        with patch.object(printer, "print_receipt", side_effect=spool):
             for _ in range(2):
                 status, result, _ = self.client.request("POST", "/api/print", message)
                 self.assertEqual((status, result), (200, {"job_id": "receipt-17"}))
@@ -226,7 +231,7 @@ class WebWorkflowTests(unittest.TestCase):
             release.wait(3)
             raise RuntimeError("Check the queue before printing again.")
 
-        with patch.object(web, "print_receipt", side_effect=delayed) as spool, ThreadPoolExecutor(2) as workers:
+        with patch.object(printer, "print_receipt", side_effect=delayed) as spool, ThreadPoolExecutor(2) as workers:
             first = workers.submit(self.client.request, "POST", "/api/print", body)
             self.assertTrue(entered.wait(2))
             duplicate = workers.submit(self.client.request, "POST", "/api/print", body)
@@ -312,7 +317,7 @@ class WebWorkflowTests(unittest.TestCase):
             return "mock-zine-1"
 
         message = {"proof_id": whole["proof_id"], "request_id": "zine-print-1"}
-        with patch.object(web, "print_receipt", side_effect=spool):
+        with patch.object(printer, "print_receipt", side_effect=spool):
             self.assertEqual(other.request("POST", "/api/print", message)[0], 409)
             self.assertEqual(self.client.request("POST", "/api/print", message | {"proof_id": edited["proof_id"]})[0], 409)
             for _ in range(2):

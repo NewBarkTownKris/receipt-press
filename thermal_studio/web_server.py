@@ -3,13 +3,13 @@
 import argparse
 import json
 import math
-import mimetypes
 import os
 import re
 import secrets
 import shutil
 import signal
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -17,13 +17,14 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from PIL import Image
 
+from .bitmap import prepare_receipt
 from .imaging import DPI, HEAD_DOTS, Settings, load_image, original_on_paper, render
-from .printer import load_destination, prepare_receipt, print_receipt
 from .tone_strip import tone_strip
 from .zine import LABEL_FIELDS, load_templates, render_project
 from .zine_sources import asset_loader
@@ -35,6 +36,10 @@ SESSION_TTL = 30 * 60
 MAX_SESSIONS = 12
 MAX_PRINT_ATTEMPTS = 256
 ASSETS = Path(__file__).with_name("web")
+WEB_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+             ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
+             ".ico": "image/x-icon", ".woff2": "font/woff2"}
+STANDALONE_ONLY = find_spec(f"{__package__}.printer") is None
 
 
 class RequestError(Exception):
@@ -238,6 +243,8 @@ class Editor:
         return proof.describe()
 
     def print(self, session, data):
+        from .printer import print_receipt
+
         proof_id, request_id = data.get("proof_id"), data.get("request_id")
         if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", request_id):
             raise RequestError(400, "A print request ID is required.")
@@ -411,7 +418,9 @@ class Handler(BaseHTTPRequestHandler):
         if len(hosts) != 1 or checked_host(hosts[0]) not in self.server.allowed_hosts:
             raise RequestError(403, "This hostname is not configured for this editor.")
         path = urlsplit(self.path).path
-        if self.server.standalone_zine and path in {"/api/image", "/api/render", "/api/sample", "/studio.css", "/studio.js"}:
+        if self.server.standalone_zine and path in {
+            "/api/image", "/api/render", "/api/sample", "/api/print", "/studio.css", "/studio.js"
+        }:
             raise RequestError(404, "Unknown zine editor resource.")
         if self.command == "GET":
             if path == "/healthz":
@@ -426,7 +435,7 @@ class Handler(BaseHTTPRequestHandler):
                 asset = ASSETS / pages.get(path, path[1:])
                 if not asset.is_file():
                     raise RequestError(404, "Asset not found.")
-                self.file(asset, mimetypes.guess_type(asset.name)[0] or "application/octet-stream")
+                self.file(asset, WEB_TYPES[asset.suffix])
                 return
         is_session = self.command == "GET" and path == "/api/session"
         cookies = SimpleCookie()
@@ -438,10 +447,14 @@ class Handler(BaseHTTPRequestHandler):
         editor = self.server.editor
         with editor.session(cookie.value if cookie else None, create=is_session) as (key, session):
             if is_session:
-                try:
-                    printer_name = load_destination().name
-                except ValueError:
-                    printer_name = None
+                printer_name = None
+                if not self.server.standalone_zine:
+                    from .printer import load_destination
+
+                    try:
+                        printer_name = load_destination().name
+                    except ValueError:
+                        pass  # Editing and export work before a printer is configured.
                 self.json({"csrf": session.csrf, "source": session.source.describe() if session.source else None,
                            "printer_name": printer_name, "standalone_zine": self.server.standalone_zine}, cookie=key)
                 return
@@ -485,13 +498,18 @@ class Handler(BaseHTTPRequestHandler):
         # Request paths can contain private preview tokens.
         self.log_message("%s %s", self.command, code)
 
+    def log_message(self, format, *args):
+        # Windowed Windows/macOS executables can start without a console stream.
+        if sys.stderr is not None:
+            super().log_message(format, *args)
+
 
 class ReceiptServer(ThreadingHTTPServer):
     daemon_threads = False
     request_queue_size = 24
 
     def __init__(self, address, allowed_hosts=(), *, standalone_zine=False):
-        self.standalone_zine = standalone_zine
+        self.standalone_zine = standalone_zine or STANDALONE_ONLY
         self.editor = Editor()
         self.slots = threading.BoundedSemaphore(16)
         self.allowed_hosts = {"127.0.0.1", "::1", "localhost", socket.gethostname().lower()}
@@ -534,7 +552,7 @@ class ReceiptServer(ThreadingHTTPServer):
 
 def main(*, standalone_zine=False):
     parser = argparse.ArgumentParser(description="Host Thermal Zine Studio or the Receipt Press image editor.")
-    parser.add_argument("--zine-only", action="store_true", default=standalone_zine,
+    parser.add_argument("--zine-only", action="store_true", default=standalone_zine or STANDALONE_ONLY,
                         help="Serve Thermal Zine Studio as the standalone web app at /")
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, help="Listen port (Receipt Press: 8787, standalone zine studio: 8788)")

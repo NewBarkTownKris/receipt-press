@@ -13,10 +13,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Start the web service
         run: docker compose up --build --detach --wait --wait-timeout 90
-      - name: Start standalone Thermal Zine Studio without a printer
-        env:
-          RECEIPT_PRESS_QUEUE: ""
+      - name: Start standalone Thermal Zine Studio
         run: docker compose -f compose.zine.yaml up --build --detach --wait --wait-timeout 90
+      - name: Check the standalone editor and its printer isolation
+        run: |
+          docker compose -f compose.zine.yaml exec -T thermal-zine-studio sh -ec 'test "$(id -u)" != 0 && test ! -e /app/thermal_studio/printer.py && ! command -v lp'
+          curl -fsS http://127.0.0.1:8788/api/session | python -c 'import json,sys; s=json.load(sys.stdin); assert s["standalone_zine"] and s["printer_name"] is None'
       - name: Check the editor and the bundled CUPS client
         run: |
           curl -fsS http://127.0.0.1:8787/ | grep -F 'Receipt Press'

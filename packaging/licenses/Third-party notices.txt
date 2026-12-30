@@ -1,0 +1,25 @@
+Thermal Zine Studio desktop distribution
+
+The bundled Qt, Qt for Python (PySide6) and Shiboken libraries are from The
+Qt Company and contributors. This build uses the open-source libraries under
+the GNU Lesser General Public License version 3. They are separate shared
+libraries in the application folder or macOS bundle. Their sources and notices
+are available from the Qt Project:
+
+https://download.qt.io/official_releases/qt/
+https://download.qt.io/official_releases/QtForPython/
+https://doc.qt.io/qtforpython-6/licenses.html
+https://doc.qt.io/qt-6/licenses-used-in-qt.html
+https://doc.qt.io/qtwebengine/qtwebengine-licensing.html
+
+Qt WebEngine includes Chromium and its third-party components. Chromium's
+license and the GNU Lesser General Public Licenses are included alongside this
+file. The Qt WebEngine licensing page links the component-specific notices.
+
+The Pillow distribution supplies its upstream notices in the Pillow folder.
+Python's license is in Python.txt. PyInstaller's bootloader exception and
+license are included in the PyInstaller folder.
+
+DejaVu typefaces are distributed with their notice in
+thermal_studio/zine_fonts/LICENSE.txt. Photograph credits and Library of
+Congress source records appear in SOURCES.md beside the application.

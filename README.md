@@ -12,7 +12,13 @@ Host the editor on a trusted network. Anyone who can reach it can use its printe
 
 Thermal Zine Studio turns photographs and type into pocket-sized, 512-dot publications. Each of its five page layouts includes public-domain railway photographs credited in the [photograph register](zines/SOURCES.md). Replace any plate with your own image, adjust its crop and halftone, and edit the printed wording in **Headers, footers & labels**. Save a portable project or export a one-bit page or strip. See the [templates, finished prints and Epson settings](zines/README.md).
 
-### Host Thermal Zine Studio on its own
+### Download the desktop studio
+
+Get [Thermal Zine Studio for Windows, macOS or Linux](https://github.com/NewBarkTownKris/receipt-press/releases/latest). It opens in its own window and works offline. The editor, templates, photographs and typefaces travel with the app. [Desktop setup and printing](distribution/README.md)
+
+Choose **Current page** or **Whole zine**. **Export PNG** saves a 512-dot-wide, one-bit image. **Add to queue** keeps a snapshot on this computer so you can keep editing. When the batch is ready, open **Print queue** and choose your printer in the system dialog.
+
+### Host the existing browser edition
 
 From the repository root, start the standalone app:
 
@@ -20,9 +26,9 @@ From the repository root, start the standalone app:
 docker compose -f compose.zine.yaml up --build -d
 ```
 
-Open [Thermal Zine Studio on this computer](http://127.0.0.1:8788/). The editor, image processing, project files and PNG export work without a printer or a separate Receipt Press server. The photographs ship with the app, so opening a template requires no archive connection.
+Open [Thermal Zine Studio on this computer](http://127.0.0.1:8788/). Each visitor can export PNGs and keep a print queue in their browser.
 
-For phones and other PCs, set `THERMAL_ZINE_LAN_IP` to the host’s LAN address before starting Compose. Set `THERMAL_ZINE_HOSTNAME` if people will use a DNS name and `THERMAL_ZINE_PORT` to choose another published port. For a reverse proxy on the same host, keep the default loopback binding, set `THERMAL_ZINE_HOSTNAME` to the studio’s name and have the proxy forward the original `Host` header. Serve the studio at the root of that host. Enable printing on a trusted network by setting `RECEIPT_PRESS_CUPS_SERVER` and `RECEIPT_PRESS_QUEUE` to a reachable CUPS server and its raw Epson queue.
+For phones and other PCs, set `THERMAL_ZINE_LAN_IP` to the host’s LAN address before starting Compose. Set `THERMAL_ZINE_HOSTNAME` if people will use a DNS name and `THERMAL_ZINE_PORT` to choose another published port. For a reverse proxy on the same host, keep the default loopback binding, set `THERMAL_ZINE_HOSTNAME` to the studio’s name and have the proxy forward the original `Host` header. Serve the studio at the root of that host.
 
 To run it directly from a Python 3.11+ checkout:
 

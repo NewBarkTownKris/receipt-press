@@ -11,20 +11,11 @@ from pathlib import Path
 from PIL import Image
 
 from . import APP_NAME
-from .imaging import DPI, HEAD_DOTS, MAX_HEIGHT
+from .bitmap import prepare_receipt
+from .imaging import DPI
 
 
 BAND_ROWS = 256  # Epson rastertotmtr's maximum band height.
-
-# One set bit fires one dot. These byte pairs in packed image data can also
-# look like real-time commands to the printer's receive logic. Match
-# AvoidDisturbingData in Epson's rastertotmtr driver by setting one extra dot.
-_CONTROL_PAIRS = (
-    (b"\x10\x04", b"\x30\x04"),
-    (b"\x10\x05", b"\x30\x05"),
-    (b"\x10\x14", b"\x30\x14"),
-    (b"\x1b\x3d", b"\x3b\x3d"),
-)
 
 
 @dataclass(frozen=True)
@@ -56,19 +47,6 @@ def load_destination() -> PrinterDestination:
         raise ValueError(f"Set server in {path} to the CUPS hostname with optional port, or leave it blank.")
     name = config.get("printer", "name", fallback="").strip()
     return PrinterDestination(queue, server, name or server or queue)
-
-
-def prepare_receipt(image: Image.Image) -> Image.Image:
-    """Return the final printable bitmap for preview, export and submission."""
-    if image.mode != "1" or image.width != HEAD_DOTS or not 1 <= image.height <= MAX_HEIGHT:
-        raise ValueError(f"Expected a 1-bit, {HEAD_DOTS}-dot-wide receipt up to {MAX_HEIGHT} rows.")
-    packed = image.tobytes("raw", "1;I")
-    safe = packed
-    for original, replacement in _CONTROL_PAIRS:
-        safe = safe.replace(original, replacement)
-    if safe == packed:
-        return image
-    return Image.frombytes("1", image.size, safe, "raw", "1;I")
 
 
 def encode_receipt(image: Image.Image) -> bytes:

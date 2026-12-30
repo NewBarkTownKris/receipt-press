@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "receipt-press"
-version = "0.4.0"
+version = "0.5.0"
 description = "Prepare images and design thermal zines for an Epson TM-T70II receipt printer"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,16 +12,18 @@ dependencies = ["Pillow>=11.3", "PySide6>=6.8"]
 
 [project.gui-scripts]
 receipt-press = "thermal_studio.__main__:main"
+thermal-zine-studio-desktop = "thermal_studio.zine_desktop:main"
 
 [project.scripts]
 receipt-press-web = "thermal_studio.web_server:main"
 thermal-zine-studio = "thermal_studio.web_server:zine_main"
 
 [tool.setuptools]
-packages = ["thermal_studio", "thermal_studio.web", "thermal_studio.zine_assets", "thermal_studio.zine_templates"]
+packages = ["thermal_studio", "thermal_studio.web", "thermal_studio.zine_assets", "thermal_studio.zine_fonts", "thermal_studio.zine_templates"]
 
 [tool.setuptools.package-data]
-thermal_studio = ["studio.qss", "*.desktop"]
+thermal_studio = ["studio.qss", "*.desktop", "zine_icon.png"]
 "thermal_studio.web" = ["*.html", "*.css", "*.js"]
 "thermal_studio.zine_assets" = ["*.jpg"]
+"thermal_studio.zine_fonts" = ["*.ttf", "LICENSE.txt"]
 "thermal_studio.zine_templates" = ["*.json"]

@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f4f1e9">
   <title>Thermal Zine Studio</title>
   <link rel="stylesheet" href="/zine.css">
+  <script src="/zine-queue.js" defer></script>
   <script src="/zine.js" defer></script>
 </head>
 <body>
@@ -87,9 +88,19 @@
   </main>
 
   <footer>
-    <div class="status-line"><p id="status" role="status" aria-live="polite">Connecting…</p><button id="retry" hidden>Retry</button></div>
-    <div class="actions"><button id="save-png" disabled>Save PNG</button><button class="primary" id="print" disabled>Print page</button></div>
+    <div class="status-line"><p id="status" role="status" aria-live="polite">Connecting…</p><button id="retry" hidden>Retry</button>
+      <button id="open-queue" aria-haspopup="dialog" hidden>Print queue (<span id="queue-count">0</span>)</button></div>
+    <div class="actions"><button id="save-png" disabled>Export PNG</button><button class="primary" id="add-to-queue" hidden disabled>Add to queue</button><button class="primary" id="print" hidden disabled>Print page</button></div>
   </footer>
+  <dialog id="queue-dialog" aria-labelledby="queue-title">
+    <div class="queue-heading"><h2 id="queue-title">Print queue</h2><button id="close-queue" autofocus>Close</button></div>
+    <p id="queue-storage">Queued items stay on this device until you remove them.</p>
+    <ol id="queue-list"></ol>
+    <p id="queue-message" role="status"></p>
+    <div class="queue-bottom"><p>Choose a printer in the print dialog. Use 100% scale to keep the original size.</p>
+      <button id="print-queue" class="primary" disabled>Print queue…</button></div>
+  </dialog>
+  <div id="queue-print-pages" aria-hidden="true"></div>
   <noscript>Enable JavaScript to edit a project in Thermal Zine Studio.</noscript>
 </body>
 </html>
