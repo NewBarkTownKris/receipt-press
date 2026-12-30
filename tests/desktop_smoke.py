@@ -83,6 +83,16 @@ def inspect_studio(page):
     expect(page).to_have_title("Thermal Zine Studio")
     expect(add).to_be_enabled(timeout=30_000)
     expect(page.locator("#print")).to_be_hidden()
+    # The local runtime must include both the title typeface and the pixel toolbar.
+    assert page.evaluate(r"""async () => {
+        const faces = await document.fonts.load('16px Silkscreen');
+        const mark = document.querySelector('.studio-mark');
+        const url = getComputedStyle(mark).backgroundImage.match(/^url\("(.*)"\)$/);
+        const sprite = new Image();
+        sprite.src = url[1];
+        await sprite.decode();
+        return faces.length === 1 && sprite.naturalWidth === 220 && sprite.naturalHeight === 20;
+    }""")
     templates = page.locator("#template")
     choices = templates.locator("option").evaluate_all("options => options.map(o => o.value)")
     assert set(choices) == {

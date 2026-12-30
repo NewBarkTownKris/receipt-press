@@ -23,7 +23,7 @@ packages = ["thermal_studio", "thermal_studio.web", "thermal_studio.zine_assets"
 
 [tool.setuptools.package-data]
 thermal_studio = ["studio.qss", "*.desktop", "zine_icon.png"]
-"thermal_studio.web" = ["*.html", "*.css", "*.js"]
+"thermal_studio.web" = ["*.html", "*.css", "*.js", "zine-*.png", "zine-*.woff2", "zine-*-LICENSE.txt"]
 "thermal_studio.zine_assets" = ["*.jpg"]
 "thermal_studio.zine_fonts" = ["*.ttf", "LICENSE.txt"]
 "thermal_studio.zine_templates" = ["*.json"]

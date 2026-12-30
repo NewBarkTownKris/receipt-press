@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T01:55:43+00:00",
+  "title": "Design System: Thermal Zine Studio",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "neutral",
+        "displayName": "Text ink",
+        "canonical": "#261f37",
+        "tonalRamp": [
+          "oklch(15% 0.0225 296.6)",
+          "oklch(26% 0.0337 296.6)",
+          "oklch(38% 0.0413 296.6)",
+          "oklch(50% 0.0449 296.6)",
+          "oklch(62% 0.0449 296.6)",
+          "oklch(74% 0.0404 296.6)",
+          "oklch(86% 0.0292 296.6)",
+          "oklch(95% 0.0135 296.6)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted text",
+        "canonical": "#52465f",
+        "tonalRamp": [
+          "oklch(15% 0.0218 306.4)",
+          "oklch(26% 0.0326 306.4)",
+          "oklch(38% 0.0400 306.4)",
+          "oklch(50% 0.0435 306.4)",
+          "oklch(62% 0.0435 306.4)",
+          "oklch(74% 0.0392 306.4)",
+          "oklch(86% 0.0283 306.4)",
+          "oklch(95% 0.0131 306.4)"
+        ]
+      },
+      "chassis": {
+        "role": "neutral",
+        "displayName": "Lilac chassis",
+        "canonical": "#d6cee1",
+        "tonalRamp": [
+          "oklch(15% 0.0136 304.8)",
+          "oklch(26% 0.0205 304.8)",
+          "oklch(38% 0.0251 304.8)",
+          "oklch(50% 0.0273 304.8)",
+          "oklch(62% 0.0273 304.8)",
+          "oklch(74% 0.0246 304.8)",
+          "oklch(86% 0.0177 304.8)",
+          "oklch(95% 0.0082 304.8)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Inspector panel",
+        "canonical": "#e6dfed",
+        "tonalRamp": [
+          "oklch(15% 0.0101 308.2)",
+          "oklch(26% 0.0152 308.2)",
+          "oklch(38% 0.0186 308.2)",
+          "oklch(50% 0.0202 308.2)",
+          "oklch(62% 0.0202 308.2)",
+          "oklch(74% 0.0182 308.2)",
+          "oklch(86% 0.0131 308.2)",
+          "oklch(95% 0.0061 308.2)"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Input field",
+        "canonical": "#fffcff",
+        "tonalRamp": [
+          "oklch(15% 0.0025 325.6)",
+          "oklch(26% 0.0038 325.6)",
+          "oklch(38% 0.0046 325.6)",
+          "oklch(50% 0.0050 325.6)",
+          "oklch(62% 0.0050 325.6)",
+          "oklch(74% 0.0045 325.6)",
+          "oklch(86% 0.0033 325.6)",
+          "oklch(95% 0.0015 325.6)"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Bevel edge",
+        "canonical": "#51445f",
+        "tonalRamp": [
+          "oklch(15% 0.0235 306.4)",
+          "oklch(26% 0.0353 306.4)",
+          "oklch(38% 0.0433 306.4)",
+          "oklch(50% 0.0471 306.4)",
+          "oklch(62% 0.0471 306.4)",
+          "oklch(74% 0.0424 306.4)",
+          "oklch(86% 0.0306 306.4)",
+          "oklch(95% 0.0141 306.4)"
+        ]
+      },
+      "mint": {
+        "role": "primary",
+        "displayName": "Output mint",
+        "canonical": "#adf3dc",
+        "tonalRamp": [
+          "oklch(15% 0.0383 172.1)",
+          "oklch(26% 0.0575 172.1)",
+          "oklch(38% 0.0705 172.1)",
+          "oklch(50% 0.0767 172.1)",
+          "oklch(62% 0.0767 172.1)",
+          "oklch(74% 0.0690 172.1)",
+          "oklch(86% 0.0498 172.1)",
+          "oklch(95% 0.0230 172.1)"
+        ]
+      },
+      "focus": {
+        "role": "secondary",
+        "displayName": "Focus violet",
+        "canonical": "#5a2776",
+        "tonalRamp": [
+          "oklch(15% 0.0671 311.4)",
+          "oklch(26% 0.1006 311.4)",
+          "oklch(38% 0.1234 311.4)",
+          "oklch(50% 0.1342 311.4)",
+          "oklch(62% 0.1342 311.4)",
+          "oklch(74% 0.1208 311.4)",
+          "oklch(86% 0.0872 311.4)",
+          "oklch(95% 0.0403 311.4)"
+        ]
+      },
+      "mat": {
+        "role": "neutral",
+        "displayName": "Proof mat",
+        "canonical": "#302e3e",
+        "tonalRamp": [
+          "oklch(15% 0.0143 290.4)",
+          "oklch(26% 0.0214 290.4)",
+          "oklch(38% 0.0263 290.4)",
+          "oklch(50% 0.0285 290.4)",
+          "oklch(62% 0.0285 290.4)",
+          "oklch(74% 0.0257 290.4)",
+          "oklch(86% 0.0186 290.4)",
+          "oklch(95% 0.0086 290.4)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Studio name",
+        "purpose": "Pixel title on the masthead."
+      },
+      "body": {
+        "displayName": "Editor text",
+        "purpose": "Readable settings, commands and status messages."
+      },
+      "folio": {
+        "displayName": "Folio number",
+        "purpose": "Page numbers under the overview thumbnails."
+      }
+    },
+    "shadows": [
+      {
+        "name": "raised",
+        "value": "inset 1px 1px #fffaff, inset -1px -1px #8b7d9c",
+        "purpose": "Raised command bevel."
+      },
+      {
+        "name": "inset",
+        "value": "inset 1px 1px #9485a3",
+        "purpose": "Recessed text fields and lists."
+      },
+      {
+        "name": "paper",
+        "value": "0 2px 7px #11101a99",
+        "purpose": "Current page against the proof mat."
+      },
+      {
+        "name": "dialog",
+        "value": "4px 7px 24px #21172c70",
+        "purpose": "Open print queue dialog."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow-proof-toolbar",
+        "value": "960px"
+      },
+      {
+        "name": "stacked-editor",
+        "value": "720px"
+      },
+      {
+        "name": "compact-title-rail",
+        "value": "520px"
+      },
+      {
+        "name": "small-phone",
+        "value": "370px"
+      },
+      {
+        "name": "short-viewport-height",
+        "value": "490px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Command",
+      "kind": "button",
+      "refersTo": "command",
+      "description": "Raised face for an editor action.",
+      "html": "<button class=\"ds-command\">Upload</button>",
+      "css": ".ds-command { font: 600 14px/1.4 Tahoma, \"Segoe UI\", \"DejaVu Sans\", sans-serif; min-height: 34px; padding: 5px 11px; border: 1px solid #51445f; border-radius: 0; background: #d6cee1; color: #261f37; box-shadow: inset 1px 1px #fffaff, inset -1px -1px #8b7d9c; cursor: pointer; } .ds-command svg { vertical-align: middle; margin: -2px 6px 0 0; } .ds-command:enabled:hover { background: #eee3f4; } .ds-command:enabled:active { background: #cdc1d9; box-shadow: inset 1px 1px #8b7d9c, inset -1px -1px #fffaff; } .ds-command:focus-visible { outline: 2px dashed #5a2776; outline-offset: 2px; } .ds-command:disabled { color: #685d73; cursor: default; }"
+    },
+    {
+      "name": "Primary output command",
+      "kind": "button",
+      "refersTo": "primary-command",
+      "description": "Mint face for the primary output action.",
+      "html": "<button class=\"ds-primary\"><svg aria-hidden=\"true\" viewBox=\"0 0 20 20\" width=\"20\" height=\"20\" shape-rendering=\"crispEdges\"><path fill=\"#30213e\" d=\"M2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM2 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM2 4h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM2 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM2 6h1v1h-1zM10 6h1v1h-1zM11 6h1v1h-1zM12 6h1v1h-1zM13 6h1v1h-1zM14 6h1v1h-1zM2 7h1v1h-1zM14 7h1v1h-1zM2 8h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM2 9h1v1h-1zM13 9h1v1h-1zM14 9h1v1h-1zM2 10h1v1h-1zM13 10h1v1h-1zM15 10h1v1h-1zM2 11h1v1h-1zM8 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM12 11h1v1h-1zM13 11h1v1h-1zM16 11h1v1h-1zM2 12h1v1h-1zM8 12h1v1h-1zM17 12h1v1h-1zM2 13h1v1h-1zM8 13h1v1h-1zM18 13h1v1h-1zM2 14h1v1h-1zM8 14h1v1h-1zM17 14h1v1h-1zM2 15h1v1h-1zM8 15h1v1h-1zM9 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM16 15h1v1h-1zM2 16h1v1h-1zM13 16h1v1h-1zM15 16h1v1h-1zM2 17h1v1h-1zM3 17h1v1h-1zM4 17h1v1h-1zM5 17h1v1h-1zM6 17h1v1h-1zM7 17h1v1h-1zM8 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM11 17h1v1h-1zM12 17h1v1h-1zM13 17h1v1h-1zM14 17h1v1h-1zM13 18h1v1h-1z\"/><path fill=\"#fff2db\" d=\"M3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM9 6h1v1h-1zM3 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM3 8h1v1h-1zM10 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM3 9h1v1h-1zM7 9h1v1h-1zM10 9h1v1h-1zM11 9h1v1h-1zM12 9h1v1h-1zM3 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM10 10h1v1h-1zM11 10h1v1h-1zM12 10h1v1h-1zM3 11h1v1h-1zM5 11h1v1h-1zM3 12h1v1h-1zM3 13h1v1h-1zM3 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM3 15h1v1h-1zM4 15h1v1h-1zM5 15h1v1h-1zM6 15h1v1h-1zM7 15h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM7 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1z\"/><path fill=\"#fa90b2\" d=\"M11 4h1v1h-1zM11 5h1v1h-1zM12 5h1v1h-1z\"/><path fill=\"#704c82\" d=\"M4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM9 7h1v1h-1zM4 8h1v1h-1zM9 8h1v1h-1zM4 9h1v1h-1zM9 9h1v1h-1zM4 10h1v1h-1zM9 10h1v1h-1zM4 11h1v1h-1zM4 12h1v1h-1zM4 13h1v1h-1zM5 13h1v1h-1zM6 13h1v1h-1zM7 13h1v1h-1z\"/><path fill=\"#be9bd9\" d=\"M5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM5 9h1v1h-1zM6 9h1v1h-1zM8 9h1v1h-1zM5 10h1v1h-1zM7 10h1v1h-1zM6 11h1v1h-1zM7 11h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1z\"/><path fill=\"#85eccb\" d=\"M14 10h1v1h-1zM14 11h1v1h-1zM15 11h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM12 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM13 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM16 13h1v1h-1zM17 13h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM14 15h1v1h-1zM15 15h1v1h-1zM14 16h1v1h-1z\"/><path fill=\"#358d89\" d=\"M9 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1z\"/></svg>Export PNG</button>",
+      "css": ".ds-primary { font: 600 14px/1.4 Tahoma, \"Segoe UI\", \"DejaVu Sans\", sans-serif; min-height: 34px; padding: 5px 11px; border: 1px solid #456e64; border-radius: 0; background: #adf3dc; color: #261f37; box-shadow: inset 1px 1px #fffaff, inset -1px -1px #8b7d9c; cursor: pointer; } .ds-primary svg { vertical-align: middle; margin: -2px 6px 0 0; } .ds-primary:enabled:hover { background: #d0fbe9; } .ds-primary:enabled:active { background: #d0fbe9; box-shadow: inset 1px 1px #8b7d9c, inset -1px -1px #fffaff; } .ds-primary:focus-visible { outline: 2px dashed #5a2776; outline-offset: 2px; } .ds-primary:disabled { color: #685d73; cursor: default; }"
+    },
+    {
+      "name": "Title field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Editable page title in the inspector.",
+      "html": "<label class=\"ds-label\">Page title<input class=\"ds-field\" type=\"text\" maxlength=\"64\" value=\"Where tracks divide\"></label>",
+      "css": ".ds-label { display: grid; gap: 5px; color: #261f37; font: 600 12.74px/1.4 Tahoma, \"Segoe UI\", \"DejaVu Sans\", sans-serif; } .ds-field { min-height: 34px; min-width: 0; box-sizing: border-box; padding: 5px 8px; background: #fffcff; color: #261f37; border: 1px solid #51445f; border-radius: 0; box-shadow: inset 1px 1px #9485a3; caret-color: #782f7b; font: 14px/1.4 Tahoma, \"Segoe UI\", \"DejaVu Sans\", sans-serif; } .ds-field:focus-visible { outline: 2px dashed #5a2776; outline-offset: 2px; }"
+    },
+    {
+      "name": "Overview folio label",
+      "kind": "custom",
+      "refersTo": "folio-label",
+      "description": "Sequential page number below a proof thumbnail on the dark mat.",
+      "html": "<div class=\"ds-mat\"><span class=\"ds-folio\">01</span></div>",
+      "css": ".ds-mat { padding: 5px; text-align: center; background-color: #302e3e; background-image: radial-gradient(circle at 1px 1px,#6b6074 0 .75px,transparent 1px); background-size: 12px 12px; } .ds-folio { color: #c8f5e7; font: 12px/16px \"DejaVu Sans Mono\", Consolas, monospace; }"
+    },
+    {
+      "name": "Status light",
+      "kind": "custom",
+      "refersTo": "status",
+      "description": "Text and a small color indicator communicate the editor state.",
+      "html": "<p class=\"ds-status\" role=\"status\" aria-live=\"polite\">Ready</p>",
+      "css": ".ds-status { display: inline-flex; box-sizing: border-box; align-items: center; gap: 8px; min-height: 34px; margin: 0; padding: 2px 8px; background: #d6cee1; border: 1px solid; border-color: #9686a4 #fff8ff #fff8ff #9686a4; color: #52465f; font: 12.6px/1.4 Tahoma, \"Segoe UI\", \"DejaVu Sans\", sans-serif; } .ds-status::before { content: \"\"; width: 8px; height: 8px; box-sizing: border-box; background: #6fd6b3; border: 1px solid #355e52; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The dusk publishing desk",
+    "overview": "Thermal Zine Studio frames a bright white receipt in a lilac Windows 9.x–inspired editing window. The title rail carries the vaporwave sunset. Inside the window, the dot pattern defines the edge of the work surface and the paper shows exactly where the artwork begins.",
+    "keyCharacteristics": [
+      "Square beveled commands and recessed fields.",
+      "A dark proof mat with numbered white folios.",
+      "Original folded-zine pictograms and a pixel-lettered title."
+    ],
+    "rules": [],
+    "dos": [
+      "Do keep project commands at the top and output commands adjacent to the proof status.",
+      "Do preserve the high-contrast white page when adding tools around the proof."
+    ],
+    "donts": [
+      "Don't use the pixel display face for editable text.",
+      "Don't include the sunset, mat, folio captions or other editor chrome in exported or printed artwork."
+    ]
+  }
+}

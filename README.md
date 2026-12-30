@@ -18,6 +18,8 @@ Get [Thermal Zine Studio for Windows, macOS or Linux](https://github.com/NewBark
 
 Choose **Current page** or **Whole zine**. **Export PNG** saves a 512-dot-wide, one-bit image. **Add to queue** keeps a snapshot on this computer so you can keep editing. When the batch is ready, open **Print queue** and choose your printer in the system dialog.
 
+![Five numbered zine pages on the studio’s proofing surface, beside the page and image controls](distribution/desktop-overview.png)
+
 ### Host the existing browser edition
 
 From the repository root, start the standalone app:

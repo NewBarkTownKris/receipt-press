@@ -15,7 +15,7 @@ FROM runtime AS thermal-zine-studio
 COPY thermal_studio/__init__.py thermal_studio/bitmap.py thermal_studio/imaging.py \
      thermal_studio/tone_strip.py thermal_studio/web_server.py thermal_studio/zine.py \
      thermal_studio/zine_sources.py thermal_studio/
-COPY thermal_studio/web/zine*.html thermal_studio/web/zine*.css thermal_studio/web/zine*.js thermal_studio/web/
+COPY thermal_studio/web/zine* thermal_studio/web/
 COPY thermal_studio/zine_templates/*.json thermal_studio/zine_templates/
 COPY thermal_studio/zine_fonts/ thermal_studio/zine_fonts/
 COPY thermal_studio/zine_assets/*.jpg thermal_studio/zine_assets/

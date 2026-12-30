@@ -23,3 +23,7 @@ license are included in the PyInstaller folder.
 DejaVu typefaces are distributed with their notice in
 thermal_studio/zine_fonts/LICENSE.txt. Photograph credits and Library of
 Congress source records appear in SOURCES.md beside the application.
+
+The Silkscreen title face is by the Silkscreen Project Authors and is
+distributed under the SIL Open Font License 1.1. Its full license is in
+thermal_studio/web/zine-silkscreen-LICENSE.txt.

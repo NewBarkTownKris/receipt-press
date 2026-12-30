@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f1e9">
+  <meta name="theme-color" content="#44335f">
   <title>Thermal Zine Studio</title>
   <link rel="stylesheet" href="/zine.css">
   <script src="/zine-queue.js" defer></script>
@@ -11,10 +11,13 @@
 </head>
 <body>
   <header class="masthead">
-    <div class="mast-title"><a id="receipt-press-link" href="/" aria-label="Receipt Press image editor" hidden>Receipt Press</a><h1>Thermal Zine Studio</h1></div>
+    <div class="mast-title"><span class="studio-mark" aria-hidden="true"></span>
+      <div><h1>Thermal Zine Studio</h1><a id="receipt-press-link" href="/" aria-label="Receipt Press image editor" hidden>Receipt Press</a></div>
+    </div>
+    <div class="sunset" aria-hidden="true"></div>
     <div class="project-files">
-      <button id="open-project" disabled>Open project</button>
-      <button id="save-project" disabled>Save project</button>
+      <button id="open-project" title="Open project" disabled><span>Open project</span></button>
+      <button id="save-project" title="Save project" disabled><span>Save project</span></button>
       <input id="project-file" type="file" accept=".json,application/json" hidden>
     </div>
   </header>
@@ -22,6 +25,7 @@
   <main>
     <section class="proof" aria-label="Zine print preview">
       <div class="proof-tools">
+        <h2 class="proof-title">Print proof</h2>
         <div class="tool"><label for="scope">Output</label><select id="scope" disabled>
           <option value="page">Current page</option><option value="strip">Whole zine</option>
         </select></div>
@@ -93,7 +97,7 @@
   <footer>
     <div class="status-line"><p id="status" role="status" aria-live="polite">Connecting…</p><button id="retry" hidden>Retry</button>
       <button id="open-queue" aria-haspopup="dialog" hidden>Print queue (<span id="queue-count">0</span>)</button></div>
-    <div class="actions"><button id="save-png" disabled>Export PNG</button><button class="primary" id="add-to-queue" hidden disabled>Add to queue</button><button class="primary" id="print" hidden disabled>Print page</button></div>
+    <div class="actions"><button id="save-png" class="primary" disabled>Export PNG</button><button id="add-to-queue" hidden disabled>Add to queue</button><button id="print" hidden disabled>Print page</button></div>
   </footer>
   <dialog id="queue-dialog" aria-labelledby="queue-title">
     <div class="queue-heading"><h2 id="queue-title">Print queue</h2><button id="close-queue" autofocus>Close</button></div>
